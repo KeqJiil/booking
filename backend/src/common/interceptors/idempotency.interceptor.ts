@@ -15,7 +15,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const idempotency = context.switchToHttp().getRequest().headers[
-      'idempotency'
+      'X-Idempotency-Key'
     ] as string;
     if (!idempotency) return next.handle();
     return from(this.cache.get(idempotency)).pipe(

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { OutboxRepository } from '../../../../infrastructure/repo/outbox/repo/outbox.repository';
 import { IOutboxDb } from '../../../../infrastructure/repo/outbox/interfaces/outboxDb.interface';
 import {
+  BillingOutboxTypes,
   IBillingOutboxTypes,
   IOutboxBillingPayload,
   IOutboxBillingViewData,
@@ -17,7 +18,7 @@ export class BillingOutboxRepository extends OutboxRepository<
   PaymentId
 > {
   constructor(prisma: PrismaService) {
-    super(prisma);
+    super(prisma, Object.values(BillingOutboxTypes));
   }
 
   protected serializePayload(raw: object): JsonValue {

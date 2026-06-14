@@ -15,7 +15,10 @@ export abstract class OutboxRepository<
   TPayload extends object,
   TID extends TypedId<any>,
 > implements IOutboxRepository<Tx, T, TPayload, TID> {
-  protected constructor(private readonly prisma: PrismaService) {}
+  protected constructor(
+    private readonly prisma: PrismaService,
+    private readonly type: T[],
+  ) {}
 
   protected abstract serializePayload(raw: TPayload): Prisma.JsonValue;
 
@@ -43,7 +46,7 @@ export abstract class OutboxRepository<
     status?: IOutboxStatuses,
   ): Promise<IOutboxDataView<T, TPayload, TID>[]> {
     const data = await this.prisma.outbox.findMany({
-      where: { status, retries: { lt: 5 } },
+      where: { status, type: { in: this.type }, retries: { lt: 5 } },
       take: 30,
     });
     return data.map((el) => this.fromDb(el));
