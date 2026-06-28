@@ -1,6 +1,6 @@
 # Booking Platform API
 
-A production-ready REST API for a property booking platform — hosts list properties, guests browse and book them, with integrated payments, real-time chat, notifications, and file storage.
+A production-oriented REST API for a property booking platform — hosts list properties, guests browse and book them, with integrated payments, real-time chat, notifications, and file storage.
 
 > **Status:** Backend API is feature-complete. Frontend is out of scope — Swagger UI serves as the interface
 
