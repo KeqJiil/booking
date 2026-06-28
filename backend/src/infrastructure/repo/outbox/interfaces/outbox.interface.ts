@@ -30,18 +30,12 @@ export type IOutboxDataView<T, TPayload, TID> = IOutboxData<
 > & { id: string };
 
 export interface IOutboxRepository<TTx, T, TPayload, TID> {
-  createOutbox(
-    data: IOutboxData<T, TPayload, TID>,
-    tx: TTx,
-  ): Promise<IOutboxDataView<T, TPayload, TID>>;
+  createOutbox(data: IOutboxData<T, TPayload, TID>, tx: TTx): Promise<void>;
+  createBatch(data: IOutboxData<T, TPayload, TID>[], tx: TTx): Promise<void>;
   getOutbox(
     status?: IOutboxStatuses,
   ): Promise<IOutboxDataView<T, TPayload, TID>[]>;
   getExpiredProcessing(tx: TTx): Promise<IOutboxDataView<T, TPayload, TID>[]>;
-  markProcessing(
-    id: string,
-    tx: TTx,
-  ): Promise<IOutboxDataView<T, TPayload, TID>>;
   markFailed(id: string, tx: TTx): Promise<IOutboxDataView<T, TPayload, TID>>;
   markSucceeded(
     id: string,

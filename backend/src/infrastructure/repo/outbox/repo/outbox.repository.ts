@@ -20,7 +20,7 @@ export abstract class OutboxRepository<
     private readonly type: T[],
   ) {}
 
-  protected abstract serializePayload(raw: TPayload): Prisma.JsonValue;
+  protected abstract serializePayload(raw: TPayload): Prisma.InputJsonValue;
 
   protected abstract fromDb(
     raw: IOutboxDb<any, any, any>,
@@ -29,26 +29,42 @@ export abstract class OutboxRepository<
   async createOutbox(
     data: IOutboxData<T, TPayload, TID>,
     tx: Tx,
-  ): Promise<IOutboxDataView<T, TPayload, TID>> {
-    const outbox = await tx.outbox.create({
+  ): Promise<void> {
+    await tx.outbox.create({
       data: {
         type: data.type,
         itemId: data.itemId.toString(),
-        payload: this.serializePayload(
-          data.payload,
-        ) as unknown as Prisma.InputJsonValue,
+        payload: this.serializePayload(data.payload),
       },
     });
-    return this.fromDb(outbox);
+  }
+
+  async createBatch(
+    data: IOutboxData<T, TPayload, TID>[],
+    tx: Tx,
+  ): Promise<void> {
+    const serialized = data.map((el) => ({
+      type: el.type,
+      itemId: el.itemId.toString(),
+      payload: this.serializePayload(el.payload),
+    }));
+
+    await tx.outbox.createMany({
+      data: serialized,
+    });
   }
 
   async getOutbox(
     status?: IOutboxStatuses,
   ): Promise<IOutboxDataView<T, TPayload, TID>[]> {
-    const data = await this.prisma.outbox.findMany({
-      where: { status, type: { in: this.type }, retries: { lt: 5 } },
-      take: 30,
-    });
+    const data = (await this.prisma
+      .$queryRaw`UPDATE "Outbox" SET processing_at = NOW() AND status = 'PROCESSING' WHERE id IN (
+        SELECT id
+        FROM "Outbox"
+        WHERE status = ${status}
+        LIMIT 50
+      ) RETURNING *`) satisfies IOutboxDb<T, TPayload, TID>[];
+
     return data.map((el) => this.fromDb(el));
   }
 
@@ -56,25 +72,16 @@ export abstract class OutboxRepository<
     tx: Tx,
   ): Promise<IOutboxDataView<T, TPayload, TID>[]> {
     const data = (await tx.$queryRaw`
-      SELECT * 
-      FROM "Outbox" 
-      WHERE processing_at <= NOW() - INTERVAL '30 minutes' FOR UPDATE SKIP LOCKED LIMIT 50`) satisfies IOutboxDb<
-      T,
-      TPayload,
-      TID
-    >[];
-    return data.map((el) => this.fromDb(el));
-  }
+      UPDATE "Outbox" 
+      SET processing_at = NOW()
+      WHERE id IN (
+        SELECT id
+        FROM "Outbox"
+        WHERE status = 'PROCESSING' AND processing_at <= NOW() - INTERVAL '5 minutes'
+        LIMIT 50
+        ) RETURNING *`) satisfies IOutboxDb<T, TPayload, TID>[];
 
-  async markProcessing(
-    id: string,
-    tx: Tx,
-  ): Promise<IOutboxDataView<T, TPayload, TID>> {
-    const outbox = await tx.outbox.update({
-      where: { id },
-      data: { status: 'PROCESSING', processingAt: new Date(Date.now()) },
-    });
-    return this.fromDb(outbox);
+    return data.map((el) => this.fromDb(el));
   }
 
   async markSucceeded(
@@ -85,6 +92,7 @@ export abstract class OutboxRepository<
       where: { id },
       data: { status: 'SUCCEEDED' },
     });
+
     return this.fromDb(outbox);
   }
 
@@ -96,6 +104,7 @@ export abstract class OutboxRepository<
       where: { id },
       data: { status: 'FAILED' },
     });
+
     return this.fromDb(outbox);
   }
 
@@ -111,6 +120,7 @@ export abstract class OutboxRepository<
         },
       },
     });
+
     return this.fromDb(outbox);
   }
 }
