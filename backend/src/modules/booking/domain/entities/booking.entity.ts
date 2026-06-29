@@ -21,7 +21,7 @@ import {
 import { DomainEvent } from '../../../../common/domainEvents/BasicDomain.event';
 import { BookingId } from '../typedId/BookingId';
 import { bookingEventNames } from '../events/BookingEventNames';
-import { ITypedBookingPayloads } from '../events';
+import { ITypedBookingPayloads } from '../events/BookingEventPayloads';
 
 export interface IBookingDbData {
   priceAtMoment: number;

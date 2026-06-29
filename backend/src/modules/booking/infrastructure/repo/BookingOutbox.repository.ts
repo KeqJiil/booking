@@ -9,7 +9,7 @@ import { IOutboxDataView } from '../../../../infrastructure/repo/outbox/interfac
 import { PrismaService } from '../../../../database/prisma.service';
 import { InputJsonValue } from '@prisma/client/runtime/client';
 import { Injectable } from '@nestjs/common';
-import { ITypedBookingPayloads } from '../../domain/events';
+import { ITypedBookingPayloads } from '../../domain/events/BookingEventPayloads';
 import { PrismaTxContext } from '../../../../infrastructure/Uow/PrismaTxContext';
 
 @Injectable()
