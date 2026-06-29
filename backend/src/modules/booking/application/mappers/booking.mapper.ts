@@ -5,7 +5,6 @@ import {
 
 export class BookingMapper {
   static toEntity(data: IBookingDbData) {
-    const entity = BookingEntity.fromDB(data);
-    return entity;
+    return BookingEntity.fromDB(data);
   }
 }

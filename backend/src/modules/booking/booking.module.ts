@@ -10,14 +10,14 @@ import { CreateBookingHandler } from './application/commands/create-booking.hand
 import { ExpireBookingHandler } from './application/commands/expire-status.handler';
 import { PrismaModule } from 'src/database/prisma.module';
 import { BookingWorker } from './infrastructure/bullmq/expired.worker';
-import { CompletedBookingEventHandler } from './application/events/completedEvent.handler';
-import { BookingStatusChangedHandler } from './application/events/statusChanged.handler';
 import { PropertyProviderAdapter } from './infrastructure/adapters/propertyProvider.adapter';
 import { CancelBookingHandler } from './application/commands/cancel-status.handler';
 import { CompleteBookingStatusHandler } from './application/commands/complete-status.handler';
 import { ConfirmBookingStatusHandler } from './application/commands/confirm-status.handler';
 import { PayBookingStatusHandler } from './application/commands/pay-status.handler';
 import { RejectBookingStatusHandler } from './application/commands/reject-status.handler';
+import { UOW } from '../../common/constants/providerConstants';
+import { UoW } from '../../infrastructure/Uow/UoW';
 
 @Module({
   imports: [PrismaModule],
@@ -31,8 +31,6 @@ import { RejectBookingStatusHandler } from './application/commands/reject-status
     GetBookingsByPropertyHandler,
     CreateBookingHandler,
     BookingWorker,
-    CompletedBookingEventHandler,
-    BookingStatusChangedHandler,
     CancelBookingHandler,
     CompleteBookingStatusHandler,
     ConfirmBookingStatusHandler,
@@ -40,6 +38,7 @@ import { RejectBookingStatusHandler } from './application/commands/reject-status
     PayBookingStatusHandler,
     RejectBookingStatusHandler,
     { provide: 'PropertyAdapter', useClass: PropertyProviderAdapter },
+    { provide: UOW, useClass: UoW },
   ],
 })
 export class BookingModule {}

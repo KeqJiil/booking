@@ -1,23 +1,6 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  Post,
-  Query,
-} from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiBody,
-  ApiHeader,
-  ApiOperation,
-  ApiParam,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiHeader, ApiOperation, ApiParam, ApiResponse, ApiTags, } from '@nestjs/swagger';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-
 import { Authorization } from 'src/common/decorators/authorization.decorator';
 import { AccessInfo } from 'src/common/decorators/accessInfo.decorator';
 import { IdempotencyAccess } from 'src/common/decorators/idempotency.decorator';
@@ -31,7 +14,6 @@ import {
 import {
   CancelBookingStatusCommand,
   CreateBookingCommand,
-  PayBookingStatusCommand,
   RejectBookingStatusCommand,
 } from './application/commands/booking.commands';
 
@@ -178,25 +160,6 @@ export class BookingController {
     @AccessInfo('id') userId: string,
   ) {
     await this.commandBus.execute(new RejectBookingStatusCommand(userId, id));
-  }
-
-  @ApiOperation({ summary: 'Confirm and pay a booking (HOST only)' })
-  @ApiParam({
-    name: 'id',
-    description: 'Booking UUID',
-    type: String,
-    format: 'uuid',
-  })
-  @ApiResponse({ status: 201, description: 'Booking confirmed' })
-  @ApiResponse({ status: 403, description: 'Not the host of this property' })
-  @Post('pay/:id')
-  @HttpCode(201)
-  @Authorization('HOST')
-  async confirmBooking(
-    @Param('id') id: string,
-    @AccessInfo('id') userId: string,
-  ) {
-    await this.commandBus.execute(new PayBookingStatusCommand(userId, id));
   }
 
   @ApiOperation({ summary: 'Cancel own booking (USER)' })

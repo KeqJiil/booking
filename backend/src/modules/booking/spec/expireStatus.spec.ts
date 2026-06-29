@@ -3,22 +3,23 @@ import { createMock } from '@golevelup/ts-jest';
 import { ExpireBookingHandler } from '../application/commands/expire-status.handler';
 import { ExpireBookingStatusCommand } from '../application/commands/booking.commands';
 import type { IBookingRepo } from '../domain/repo-interfaces/IBookingRepo.interface';
-import type { ITransactionRepo } from 'src/infrastructure/repo/transactions/interfaces/TransactionRepo.interface';
 import { BookingEntity } from '../domain/entities/booking.entity';
 import { TBookingStatus } from 'src/common/constants/bookingStatuses';
 import { NotFoundException } from '@nestjs/common';
+import { BookingId } from '../domain/typedId/BookingId';
+import { UOW } from 'src/common/constants/providerConstants';
+import type { IUoW } from 'src/infrastructure/Uow/UoW.interface';
 
 describe('ExpireBookingHandler', () => {
   let handler: ExpireBookingHandler;
-  let transactions: jest.Mocked<ITransactionRepo>;
   let repo: jest.Mocked<IBookingRepo>;
+  let uow: jest.Mocked<IUoW>;
 
-  const mockTx = {} as any;
   const command = new ExpireBookingStatusCommand('booking-1');
 
   const makeEntity = (status: TBookingStatus = 'PENDING') =>
     BookingEntity.fromDB({
-      id: 'booking-1',
+      id: new BookingId('booking-1'),
       userId: 'user-1',
       hostId: 'host-1',
       propertyId: 'prop-1',
@@ -34,19 +35,15 @@ describe('ExpireBookingHandler', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ExpireBookingHandler,
-        {
-          provide: 'TransactionRepo',
-          useValue: createMock<ITransactionRepo>(),
-        },
         { provide: 'BookingRepo', useValue: createMock<IBookingRepo>() },
+        { provide: UOW, useValue: createMock<IUoW>() },
       ],
     }).compile();
 
     handler = module.get(ExpireBookingHandler);
-    transactions = module.get('TransactionRepo');
     repo = module.get('BookingRepo');
-
-    transactions.startTransaction.mockImplementation(async (cb) => cb(mockTx));
+    uow = module.get(UOW);
+    uow.run.mockImplementation((task) => task());
   });
 
   describe('happy path', () => {

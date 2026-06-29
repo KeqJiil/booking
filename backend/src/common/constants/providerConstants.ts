@@ -15,3 +15,4 @@ export const REFRESH_TTL = Symbol('REFRESH_TTL');
 export const EMAIL_FORGOT_PASSWORD_TTL = Symbol('EMAIL_FORGOT_PASSWORD_TTL');
 export const AUTH_EMAIL_FORGOT_REPO = Symbol('AUTH_EMAIL_FORGOT_REPO');
 export const BILLING_OUTBOX_REPO = Symbol('BILLING_OUTBOX_REPO');
+export const UOW = Symbol('UOW');

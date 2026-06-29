@@ -4,22 +4,23 @@ import { NotFoundException } from '@nestjs/common';
 import { RejectBookingStatusHandler } from '../application/commands/reject-status.handler';
 import { RejectBookingStatusCommand } from '../application/commands/booking.commands';
 import type { IBookingRepo } from '../domain/repo-interfaces/IBookingRepo.interface';
-import type { ITransactionRepo } from 'src/infrastructure/repo/transactions/interfaces/TransactionRepo.interface';
 import { BookingEntity } from '../domain/entities/booking.entity';
 import { TBookingStatus } from 'src/common/constants/bookingStatuses';
 import { UnexpectedDataError } from '../../../common/exceptions/entityDomain.exceptions';
+import { BookingId } from '../domain/typedId/BookingId';
+import { UOW } from 'src/common/constants/providerConstants';
+import type { IUoW } from 'src/infrastructure/Uow/UoW.interface';
 
 describe('RejectBookingStatusHandler', () => {
   let handler: RejectBookingStatusHandler;
-  let transactions: jest.Mocked<ITransactionRepo>;
   let repo: jest.Mocked<IBookingRepo>;
+  let uow: jest.Mocked<IUoW>;
 
-  const mockTx = {} as any;
   const command = new RejectBookingStatusCommand('host-1', 'booking-1');
 
   const makeEntity = (hostId: string, status: TBookingStatus = 'PENDING') =>
     BookingEntity.fromDB({
-      id: 'booking-1',
+      id: new BookingId('booking-1'),
       userId: 'user-1',
       hostId,
       propertyId: 'prop-1',
@@ -35,19 +36,15 @@ describe('RejectBookingStatusHandler', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RejectBookingStatusHandler,
-        {
-          provide: 'TransactionRepo',
-          useValue: createMock<ITransactionRepo>(),
-        },
         { provide: 'BookingRepo', useValue: createMock<IBookingRepo>() },
+        { provide: UOW, useValue: createMock<IUoW>() },
       ],
     }).compile();
 
     handler = module.get(RejectBookingStatusHandler);
-    transactions = module.get('TransactionRepo');
     repo = module.get('BookingRepo');
-
-    transactions.startTransaction.mockImplementation(async (cb) => cb(mockTx));
+    uow = module.get(UOW);
+    uow.run.mockImplementation((task) => task());
   });
 
   describe('happy path', () => {

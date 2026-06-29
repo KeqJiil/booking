@@ -4,21 +4,26 @@ import {
   IOutboxRepository,
   IOutboxStatuses,
 } from '../interfaces/outbox.interface';
-import { Tx } from '../../transactions/interfaces/TransactionRepo.interface';
 import { IOutboxDb } from '../interfaces/outboxDb.interface';
 import { PrismaService } from 'src/database/prisma.service';
 import { TypedId } from '../../../../common/typedId/typedID.generic';
 import { Prisma } from '@prisma/client';
+import { PrismaTxContext } from '../../../Uow/PrismaTxContext';
 
 export abstract class OutboxRepository<
   T extends string,
   TPayload extends object,
   TID extends TypedId<any>,
-> implements IOutboxRepository<Tx, T, TPayload, TID> {
+> implements IOutboxRepository<T, TPayload, TID> {
   protected constructor(
     private readonly prisma: PrismaService,
     private readonly type: T[],
+    private als: PrismaTxContext,
   ) {}
+
+  private get db() {
+    return this.als.getActiveTransaction() ?? this.prisma;
+  }
 
   protected abstract serializePayload(raw: TPayload): Prisma.InputJsonValue;
 
@@ -26,11 +31,8 @@ export abstract class OutboxRepository<
     raw: IOutboxDb<any, any, any>,
   ): IOutboxDataView<T, TPayload, TID>;
 
-  async createOutbox(
-    data: IOutboxData<T, TPayload, TID>,
-    tx: Tx,
-  ): Promise<void> {
-    await tx.outbox.create({
+  async createOutbox(data: IOutboxData<T, TPayload, TID>): Promise<void> {
+    await this.db.outbox.create({
       data: {
         type: data.type,
         itemId: data.itemId.toString(),
@@ -39,17 +41,14 @@ export abstract class OutboxRepository<
     });
   }
 
-  async createBatch(
-    data: IOutboxData<T, TPayload, TID>[],
-    tx: Tx,
-  ): Promise<void> {
+  async createBatch(data: IOutboxData<T, TPayload, TID>[]): Promise<void> {
     const serialized = data.map((el) => ({
       type: el.type,
       itemId: el.itemId.toString(),
       payload: this.serializePayload(el.payload),
     }));
 
-    await tx.outbox.createMany({
+    await this.db.outbox.createMany({
       data: serialized,
     });
   }
@@ -57,8 +56,8 @@ export abstract class OutboxRepository<
   async getOutbox(
     status?: IOutboxStatuses,
   ): Promise<IOutboxDataView<T, TPayload, TID>[]> {
-    const data = (await this.prisma
-      .$queryRaw`UPDATE "Outbox" SET processing_at = NOW() AND status = 'PROCESSING' WHERE id IN (
+    const data = (await this.db
+      .$queryRaw`UPDATE "Outbox" SET processing_at = NOW(), status = 'PROCESSING' WHERE id IN (
         SELECT id
         FROM "Outbox"
         WHERE status = ${status}
@@ -68,10 +67,8 @@ export abstract class OutboxRepository<
     return data.map((el) => this.fromDb(el));
   }
 
-  async getExpiredProcessing(
-    tx: Tx,
-  ): Promise<IOutboxDataView<T, TPayload, TID>[]> {
-    const data = (await tx.$queryRaw`
+  async getExpiredProcessing(): Promise<IOutboxDataView<T, TPayload, TID>[]> {
+    const data = (await this.db.$queryRaw`
       UPDATE "Outbox" 
       SET processing_at = NOW()
       WHERE id IN (
@@ -84,11 +81,8 @@ export abstract class OutboxRepository<
     return data.map((el) => this.fromDb(el));
   }
 
-  async markSucceeded(
-    id: string,
-    tx: Tx,
-  ): Promise<IOutboxDataView<T, TPayload, TID>> {
-    const outbox = await tx.outbox.update({
+  async markSucceeded(id: string): Promise<IOutboxDataView<T, TPayload, TID>> {
+    const outbox = await this.db.outbox.update({
       where: { id },
       data: { status: 'SUCCEEDED' },
     });
@@ -96,11 +90,8 @@ export abstract class OutboxRepository<
     return this.fromDb(outbox);
   }
 
-  async markFailed(
-    id: string,
-    tx: Tx,
-  ): Promise<IOutboxDataView<T, TPayload, TID>> {
-    const outbox = await tx.outbox.update({
+  async markFailed(id: string): Promise<IOutboxDataView<T, TPayload, TID>> {
+    const outbox = await this.db.outbox.update({
       where: { id },
       data: { status: 'FAILED' },
     });
@@ -110,9 +101,8 @@ export abstract class OutboxRepository<
 
   async incrementRetries(
     id: string,
-    tx: Tx,
   ): Promise<IOutboxDataView<T, TPayload, TID>> {
-    const outbox = await tx.outbox.update({
+    const outbox = await this.db.outbox.update({
       where: { id },
       data: {
         retries: {

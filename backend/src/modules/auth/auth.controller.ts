@@ -202,6 +202,3 @@ export class AuthController {
     res.clearCookie('refreshtoken', this.refreshConfig);
   }
 }
-
-//TOCTOU
-//

@@ -41,9 +41,6 @@ export class BillingRefundPending {
     const outboxes = await this.outbox.getOutbox('PENDING');
     for (const task of outboxes) {
       try {
-        await this.transaction.startTransaction(async (tx: Tx) => {
-          await this.outbox.markProcessing(task.id, tx);
-        });
         await this.processTask(task);
       } catch (error) {
         this.logger.error(
@@ -54,7 +51,7 @@ export class BillingRefundPending {
     }
   }
 
-  @Cron(CronExpression.EVERY_30_MINUTES)
+  @Cron(CronExpression.EVERY_10_MINUTES)
   async handleProcessingOutboxes() {
     this.logger.log('Billing Refund Processing cron started');
     const retryable: IOutboxBillingViewData[] = [];
@@ -62,7 +59,6 @@ export class BillingRefundPending {
       const outboxes = await this.outbox.getExpiredProcessing(tx);
       for (const outbox of outboxes) {
         if (outbox.retries < 5) {
-          await this.outbox.markProcessing(outbox.id, tx);
           await this.outbox.incrementRetries(outbox.id, tx);
           retryable.push(outbox);
         } else {

@@ -18,6 +18,7 @@ export class PayBookingStatusCommand {
   constructor(
     public readonly userId: string,
     public readonly bookingId: string,
+    public readonly paymentId: string,
   ) {}
 }
 

@@ -2,37 +2,42 @@ import { OutboxRepository } from '../../../../infrastructure/repo/outbox/repo/ou
 import {
   bookingEventNames,
   IBookingEventNames,
-} from '../../application/abstractions/BookingEventNames';
+} from '../../domain/events/BookingEventNames';
 import { BookingId } from '../../domain/typedId/BookingId';
-import { BookingEntity } from '../../domain/entities/booking.entity';
 import { IOutboxDb } from '../../../../infrastructure/repo/outbox/interfaces/outboxDb.interface';
 import { IOutboxDataView } from '../../../../infrastructure/repo/outbox/interfaces/outbox.interface';
 import { PrismaService } from '../../../../database/prisma.service';
 import { InputJsonValue } from '@prisma/client/runtime/client';
 import { Injectable } from '@nestjs/common';
+import { ITypedBookingPayloads } from '../../domain/events';
+import { PrismaTxContext } from '../../../../infrastructure/Uow/PrismaTxContext';
 
 @Injectable()
 export class BookingOutboxRepository extends OutboxRepository<
   IBookingEventNames,
-  BookingEntity,
+  ITypedBookingPayloads,
   BookingId
 > {
-  constructor(prisma: PrismaService) {
-    super(prisma, Object.values(bookingEventNames));
+  constructor(prisma: PrismaService, ctx: PrismaTxContext) {
+    super(prisma, Object.values(bookingEventNames), ctx);
   }
 
-  protected fromDb(
-    raw: IOutboxDb<string, string, string>,
-  ): IOutboxDataView<IBookingEventNames, BookingEntity, BookingId> {
+  protected fromDb(raw: IOutboxDb<string, string, string>): IBookingDataOutbox {
     return {
       ...raw,
-      payload: JSON.parse(raw.payload) as BookingEntity,
+      payload: JSON.parse(raw.payload) as ITypedBookingPayloads,
       type: raw.type,
       itemId: new BookingId(raw.itemId),
-    } as IOutboxDataView<IBookingEventNames, BookingEntity, BookingId>;
+    } as IBookingDataOutbox;
   }
 
-  protected serializePayload(raw: BookingEntity): InputJsonValue {
+  protected serializePayload(raw: ITypedBookingPayloads): InputJsonValue {
     return JSON.stringify(raw);
   }
 }
+
+export type IBookingDataOutbox = IOutboxDataView<
+  IBookingEventNames,
+  ITypedBookingPayloads,
+  BookingId
+>;

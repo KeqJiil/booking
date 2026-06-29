@@ -7,15 +7,19 @@ import { Logger } from 'nestjs-pino';
 import { BookingEntity } from '../domain/entities/booking.entity';
 import { TBookingStatus } from 'src/common/constants/bookingStatuses';
 import { UnexpectedDataError } from '../../../common/exceptions/entityDomain.exceptions';
+import { BookingId } from '../domain/typedId/BookingId';
+import { UOW } from '../../../common/constants/providerConstants';
+import type { IUoW } from '../../../infrastructure/Uow/UoW.interface';
 
 describe('CompleteBookingStatusHandler', () => {
   let handler: CompleteBookingStatusHandler;
   let repo: jest.Mocked<IBookingRepo>;
   let logger: jest.Mocked<Logger>;
+  let uow: jest.Mocked<IUoW>;
 
   const makeEntity = (id: string, status: TBookingStatus = 'CONFIRMED') =>
     BookingEntity.fromDB({
-      id,
+      id: new BookingId(id),
       userId: 'user-1',
       hostId: 'host-1',
       propertyId: 'prop-1',
@@ -33,12 +37,15 @@ describe('CompleteBookingStatusHandler', () => {
         CompleteBookingStatusHandler,
         { provide: 'BookingRepo', useValue: createMock<IBookingRepo>() },
         { provide: Logger, useValue: createMock<Logger>() },
+        { provide: UOW, useValue: createMock<IUoW>() },
       ],
     }).compile();
 
     handler = module.get(CompleteBookingStatusHandler);
     repo = module.get('BookingRepo');
     logger = module.get(Logger);
+    uow = module.get(UOW);
+    uow.run.mockImplementation((task) => task());
   });
 
   describe('happy path', () => {
@@ -51,6 +58,7 @@ describe('CompleteBookingStatusHandler', () => {
       );
       expect(repo.save).toHaveBeenCalledTimes(1);
       expect(logger.error).not.toHaveBeenCalled();
+      expect(uow.run).toHaveBeenCalledTimes(1);
     });
 
     it('array with a few id → each is handled', async () => {
@@ -58,9 +66,9 @@ describe('CompleteBookingStatusHandler', () => {
       const entity2 = makeEntity('123', 'CONFIRMED');
       const entity3 = makeEntity('1234', 'CONFIRMED');
       const entityMap = {
-        [entity1.id]: entity1,
-        [entity2.id]: entity2,
-        [entity3.id]: entity3,
+        [entity1.id.toString()]: entity1,
+        [entity2.id.toString()]: entity2,
+        [entity3.id.toString()]: entity3,
       };
 
       repo.getEntityById.mockImplementation((id) =>
@@ -69,9 +77,9 @@ describe('CompleteBookingStatusHandler', () => {
       repo.save.mockResolvedValue(undefined);
       await handler.execute(
         new CompleteBookingStatusCommand([
-          { id: entity1.id },
-          { id: entity2.id },
-          { id: entity3.id },
+          { id: entity1.id.toString() },
+          { id: entity2.id.toString() },
+          { id: entity3.id.toString() },
         ]),
       );
       expect(repo.save).toHaveBeenCalledTimes(3);
@@ -108,8 +116,8 @@ describe('CompleteBookingStatusHandler', () => {
       const entity1 = makeEntity('1', 'PENDING');
       const entity2 = makeEntity('123', 'CONFIRMED');
       const entityMap = {
-        [entity1.id]: entity1,
-        [entity2.id]: entity2,
+        [entity1.id.toString()]: entity1,
+        [entity2.id.toString()]: entity2,
       };
 
       repo.getEntityById.mockImplementation((id) =>
@@ -117,12 +125,13 @@ describe('CompleteBookingStatusHandler', () => {
       );
       await handler.execute(
         new CompleteBookingStatusCommand([
-          { id: entity1.id },
-          { id: entity2.id },
+          { id: entity1.id.toString() },
+          { id: entity2.id.toString() },
         ]),
       );
       expect(repo.save).toHaveBeenCalledTimes(1);
       expect(logger.error).toHaveBeenCalledTimes(1);
+      expect(uow.run).toHaveBeenCalledTimes(2);
     });
   });
 });
