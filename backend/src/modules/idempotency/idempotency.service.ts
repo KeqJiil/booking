@@ -7,13 +7,13 @@ export class IdempotencyService {
     @Inject('IDEMPOTENCY_REPO') private readonly repo: IIdempotencyRepo,
   ) {}
 
-  async createOrGet(key: string, tx: unknown, userId: string) {
+  async createOrGet(key: string, userId: string) {
     try {
-      const newKey = await this.repo.create(key, userId, tx);
+      const newKey = await this.repo.create(key, userId);
       return { id: newKey, isDuplicate: false };
     } catch (error) {
       if (error.code === 'P2002') {
-        const data = await this.repo.find(key, tx);
+        const data = await this.repo.find(key);
         if (data) {
           return {
             response: data,
@@ -26,7 +26,7 @@ export class IdempotencyService {
     }
   }
 
-  async complete(key: string, tx: unknown, data: any, statusCode: number) {
-    await this.repo.addInfo(key, statusCode, data, tx);
+  async complete(key: string, data: any, statusCode: number) {
+    await this.repo.addInfo(key, statusCode, data);
   }
 }

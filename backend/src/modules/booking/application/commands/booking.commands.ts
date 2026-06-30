@@ -26,6 +26,7 @@ export class RejectBookingStatusCommand {
   constructor(
     public readonly hostId: string,
     public readonly bookingId: string,
+    public readonly note: string | null,
   ) {}
 }
 

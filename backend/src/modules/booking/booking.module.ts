@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { BookingController } from './booking.controller';
-import { TransactionRepo } from '../../infrastructure/repo/transactions/repo/Transaction.repository';
 import { PrismaBookingRepo } from './infrastructure/repo/PrismaBooking.repository';
 import { PrismaBookingQueryRepo } from './infrastructure/repo/PrismaBookingQuery.repository';
 import { GetMyBookingsQueryHandler } from './application/queries/getMyBookings.query';
@@ -16,14 +15,13 @@ import { CompleteBookingStatusHandler } from './application/commands/complete-st
 import { ConfirmBookingStatusHandler } from './application/commands/confirm-status.handler';
 import { PayBookingStatusHandler } from './application/commands/pay-status.handler';
 import { RejectBookingStatusHandler } from './application/commands/reject-status.handler';
-import { UOW } from '../../common/constants/providerConstants';
-import { UoW } from '../../infrastructure/Uow/UoW';
+import { UOW } from '@/common/constants/providerConstants';
+import { UoW } from '@/infrastructure/Uow/UoW';
 
 @Module({
   imports: [PrismaModule],
   controllers: [BookingController],
   providers: [
-    { provide: 'TransactionRepo', useClass: TransactionRepo },
     { provide: 'BookingRepo', useClass: PrismaBookingRepo },
     { provide: 'BookingRepoQuery', useClass: PrismaBookingQueryRepo },
     GetMyBookingsQueryHandler,

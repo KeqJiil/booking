@@ -1,17 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/database/prisma.service';
 import { IBookingRepo } from '../../domain/repo-interfaces/IBookingRepo.interface';
 import { BookingEntity } from '../../domain/entities/booking.entity';
 import { BookingMapper } from '../../application/mappers/booking.mapper';
 import { Decimal } from '@prisma/client/runtime/index-browser';
 import { TBookingStatus } from 'src/common/constants/bookingStatuses';
-import { PrismaTxContext } from '../../../../infrastructure/Uow/PrismaTxContext';
-import {
-  BookingOutboxRepository,
-  IBookingDataOutbox,
-} from './BookingOutbox.repository';
-import { randomUUID } from 'crypto';
+import { PrismaTxContext } from '@/infrastructure/Uow/PrismaTxContext';
 import { BookingId } from '../../domain/typedId/BookingId';
+import { DomainEventOutboxMapper } from '@/infrastructure/repo/outbox/repo/outboxEvent.mapper';
+import { OutboxRepository } from '@/infrastructure/repo/outbox/repo/outbox.repository';
+import { IBookingEventNames } from '@modules/booking/domain/events/BookingEventNames';
+import { IBookingEventPayloads } from '@modules/booking/domain/events/BookingEventPayloads';
+import { OUTBOX_REPO } from '@/common/constants/providerConstants';
 
 type IDataReturnType = {
   id: string;
@@ -30,7 +30,12 @@ type IDataReturnType = {
 export class PrismaBookingRepo implements IBookingRepo {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly outbox: BookingOutboxRepository,
+    @Inject(OUTBOX_REPO)
+    private readonly outbox: OutboxRepository<
+      IBookingEventNames,
+      IBookingEventPayloads,
+      BookingId
+    >,
     private readonly ctx: PrismaTxContext,
   ) {}
 
@@ -38,25 +43,9 @@ export class PrismaBookingRepo implements IBookingRepo {
     return this.ctx.getActiveTransaction() ?? this.prisma;
   }
 
-  private async uploadEvents(aggregate: BookingEntity): Promise<void> {
-    const events = aggregate.getUncommittedEvents();
-    const data = events.map(
-      (el) =>
-        ({
-          id: randomUUID(),
-          type: el.type,
-          itemId: el.aggregateId,
-          payload: el.payload,
-        }) satisfies IBookingDataOutbox,
-    );
-    await this.outbox.createBatch(data);
-  }
-
   async getIdsToComplete(): Promise<{ id: string }[]> {
-    return (await this.db
-      .$queryRaw`SELECT id FROM "Booking" WHERE status = 'CONFIRMED' AND end_date < NOW() LIMIT 200 FOR UPDATE SKIP LOCKED`) as {
-      id: string;
-    }[];
+    return this.db
+      .$queryRaw`SELECT id FROM "Booking" WHERE status = 'CONFIRMED' AND end_date < NOW() LIMIT 200 FOR UPDATE SKIP LOCKED`;
   }
 
   async getOverlapping(startDate: Date, endDate: Date, propertyId: string) {
@@ -124,5 +113,11 @@ export class PrismaBookingRepo implements IBookingRepo {
       priceAtMoment: Number(data.priceAtMoment),
       totalPrice: Number(data.amountDue),
     });
+  }
+
+  private async uploadEvents(aggregate: BookingEntity): Promise<void> {
+    const events = aggregate.getUncommittedEvents();
+    const data = DomainEventOutboxMapper.toOutboxBatch(events);
+    await this.outbox.createBatch(data);
   }
 }

@@ -1,92 +1,74 @@
 import { DomainEvent } from 'src/common/domainEvents/BasicDomain.event';
 import { BookingId } from '../typedId/BookingId';
-import { IBookingEventNames } from './BookingEventNames';
+import { bookingEventNames, IBookingEventNames } from './BookingEventNames';
 
-export class BookingPaid extends DomainEvent<IBookingPaidPayload, BookingId> {
-  constructor(
-    aggregateId: BookingId,
-    payload: IBookingPaidPayload,
-    type: IBookingEventNames,
-  ) {
-    super(aggregateId, type, payload);
+export class BookingPaid extends DomainEvent<
+  IBookingPaidPayload,
+  BookingId,
+  IBookingEventNames
+> {
+  constructor(aggregateId: BookingId, payload: IBookingPaidPayload) {
+    super(aggregateId, bookingEventNames.booking_paid, payload);
   }
 }
 
 export class BookingCreated extends DomainEvent<
   IBookingCreatedPayload,
-  BookingId
+  BookingId,
+  IBookingEventNames
 > {
-  constructor(
-    aggregateId: BookingId,
-    payload: IBookingCreatedPayload,
-    type: IBookingEventNames,
-  ) {
-    super(aggregateId, type, payload);
+  constructor(aggregateId: BookingId, payload: IBookingCreatedPayload) {
+    super(aggregateId, bookingEventNames.booking_created, payload);
   }
 }
 
 export class BookingRejected extends DomainEvent<
   IBookingRejectedPayload,
-  BookingId
+  BookingId,
+  IBookingEventNames
 > {
-  constructor(
-    aggregateId: BookingId,
-    payload: IBookingRejectedPayload,
-    type: IBookingEventNames,
-  ) {
-    super(aggregateId, type, payload);
+  constructor(aggregateId: BookingId, payload: IBookingRejectedPayload) {
+    super(aggregateId, bookingEventNames.booking_rejected, payload);
   }
 }
 
 export class BookingCanceled extends DomainEvent<
   IBookingCanceledPayload,
-  BookingId
+  BookingId,
+  IBookingEventNames
 > {
-  constructor(
-    aggregateId: BookingId,
-    payload: IBookingCanceledPayload,
-    type: IBookingEventNames,
-  ) {
-    super(aggregateId, type, payload);
+  constructor(aggregateId: BookingId, payload: IBookingCanceledPayload) {
+    super(aggregateId, bookingEventNames.booking_canceled, payload);
   }
 }
 
 export class BookingExpired extends DomainEvent<
   IBookingExpiredPayload,
-  BookingId
+  BookingId,
+  IBookingEventNames
 > {
-  constructor(
-    aggregateId: BookingId,
-    payload: IBookingExpiredPayload,
-    type: IBookingEventNames,
-  ) {
-    super(aggregateId, type, payload);
+  constructor(aggregateId: BookingId, payload: IBookingExpiredPayload) {
+    super(aggregateId, bookingEventNames.booking_expired, payload);
   }
 }
 
 export class BookingCompleted extends DomainEvent<
   IBookingCompletedPayload,
-  BookingId
+  BookingId,
+  IBookingEventNames
 > {
-  constructor(
-    aggregateId: BookingId,
-    payload: IBookingCompletedPayload,
-    type: IBookingEventNames,
-  ) {
-    super(aggregateId, type, payload);
+  constructor(aggregateId: BookingId, payload: IBookingCompletedPayload) {
+    super(aggregateId, bookingEventNames.booking_completed, payload);
   }
 }
 
 export class BookingConfirmed extends DomainEvent<
   IBookingConfirmedPayload,
-  BookingId
+  BookingId,
+  IBookingEventNames
 > {
-  constructor(
-    aggregateId: BookingId,
-    payload: IBookingConfirmedPayload,
-    type: IBookingEventNames,
-  ) {
-    super(aggregateId, type, payload);
+  constructor(aggregateId: BookingId, payload: IBookingConfirmedPayload) {
+    super(aggregateId, bookingEventNames.booking_confirmed, payload);
   }
 }
 
@@ -96,18 +78,22 @@ export interface IBookingCreatedPayload {
 }
 
 export interface IBookingPaidPayload {
+  userId: string;
+  hostId: string;
   paymentId: string;
   amount: number;
 }
 
 export interface IBookingCanceledPayload {
+  hostId: string;
   canceledBy: string;
-  reason?: string;
+  reason: string | null;
 }
 
 export interface IBookingRejectedPayload {
+  userId: string;
   rejectedBy: string;
-  reason?: string;
+  reason: string | null;
 }
 
 export interface IBookingConfirmedPayload {
@@ -121,5 +107,6 @@ export interface IBookingCompletedPayload {
 }
 
 export interface IBookingExpiredPayload {
+  userId: string;
   expiredAt: Date;
 }

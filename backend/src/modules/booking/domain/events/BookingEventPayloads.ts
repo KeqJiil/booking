@@ -8,7 +8,7 @@ import {
   IBookingRejectedPayload,
 } from './booking.events';
 
-export type ITypedBookingPayloads =
+export type IBookingEventPayloads =
   | IBookingCreatedPayload
   | IBookingPaidPayload
   | IBookingCanceledPayload

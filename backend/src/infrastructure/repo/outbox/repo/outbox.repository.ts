@@ -6,7 +6,7 @@ import {
 } from '../interfaces/outbox.interface';
 import { IOutboxDb } from '../interfaces/outboxDb.interface';
 import { PrismaService } from 'src/database/prisma.service';
-import { TypedId } from '../../../../common/typedId/typedID.generic';
+import { TypedId } from '@/common/typedId/typedID.generic';
 import { Prisma } from '@prisma/client';
 import { PrismaTxContext } from '../../../Uow/PrismaTxContext';
 
@@ -24,12 +24,6 @@ export abstract class OutboxRepository<
   private get db() {
     return this.als.getActiveTransaction() ?? this.prisma;
   }
-
-  protected abstract serializePayload(raw: TPayload): Prisma.InputJsonValue;
-
-  protected abstract fromDb(
-    raw: IOutboxDb<any, any, any>,
-  ): IOutboxDataView<T, TPayload, TID>;
 
   async createOutbox(data: IOutboxData<T, TPayload, TID>): Promise<void> {
     await this.db.outbox.create({
@@ -113,4 +107,10 @@ export abstract class OutboxRepository<
 
     return this.fromDb(outbox);
   }
+
+  protected abstract serializePayload(raw: TPayload): Prisma.InputJsonValue;
+
+  protected abstract fromDb(
+    raw: IOutboxDb<any, any, any>,
+  ): IOutboxDataView<T, TPayload, TID>;
 }

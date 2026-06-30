@@ -18,10 +18,10 @@ import {
   UnexpectedDataError,
   WrongInputDataError,
 } from 'src/common/exceptions/entityDomain.exceptions';
-import { DomainEvent } from '../../../../common/domainEvents/BasicDomain.event';
+import { DomainEvent } from '@/common/domainEvents/BasicDomain.event';
 import { BookingId } from '../typedId/BookingId';
-import { bookingEventNames } from '../events/BookingEventNames';
-import { ITypedBookingPayloads } from '../events/BookingEventPayloads';
+import { IBookingEventNames } from '../events/BookingEventNames';
+import { IBookingEventPayloads } from '../events/BookingEventPayloads';
 
 export interface IBookingDbData {
   priceAtMoment: number;
@@ -63,9 +63,8 @@ export type IBookingEntryData = Omit<
 >;
 
 export class BookingEntity extends AggregateRoot<
-  DomainEvent<ITypedBookingPayloads, BookingId>
+  DomainEvent<IBookingEventPayloads, BookingId, IBookingEventNames>
 > {
-  private _status: TBookingStatus;
   constructor(
     private _bookingData: IBookingEntityData,
     private readonly _id: BookingId,
@@ -74,16 +73,29 @@ export class BookingEntity extends AggregateRoot<
     this._status = bookingStatuses.PENDING;
   }
 
+  private _status: TBookingStatus;
+
+  get status() {
+    return this._status;
+  }
+
+  get data() {
+    return { ...this._bookingData };
+  }
+
+  get id() {
+    return this._id;
+  }
+
   static create(id: BookingId, rawData: IBookingEntityCreateProps) {
     const dateData = new BookingDate(rawData.startDate, rawData.endDate);
     const totalPrice = dateData.days * rawData.priceAtMoment;
     const entity = new BookingEntity({ ...rawData, totalPrice, dateData }, id);
     entity.apply(
-      new BookingCreated(
-        id,
-        { userId: rawData.userId, hostId: rawData.hostId },
-        bookingEventNames.booking_created,
-      ),
+      new BookingCreated(id, {
+        userId: rawData.userId,
+        hostId: rawData.hostId,
+      }),
     );
     return entity;
   }
@@ -103,43 +115,38 @@ export class BookingEntity extends AggregateRoot<
     if (this._status !== bookingStatuses.CONFIRMED)
       throw new UnexpectedDataError(this._status, bookingStatuses.CONFIRMED);
     this.apply(
-      new BookingPaid(
-        this._id,
-        {
-          paymentId,
-          amount: this._bookingData.totalPrice,
-        },
-        bookingEventNames.booking_paid,
-      ),
+      new BookingPaid(this._id, {
+        hostId: this._bookingData.hostId,
+        userId: this._bookingData.userId,
+        paymentId,
+        amount: this._bookingData.totalPrice,
+      }),
     );
     this._status = bookingStatuses.PAID;
   }
 
-  public reject(note?: string) {
+  public reject(note: string | null) {
     if (this._status !== bookingStatuses.PENDING)
       throw new UnexpectedDataError(this._status, bookingStatuses.PENDING);
     this.apply(
-      new BookingRejected(
-        this._id,
-        {
-          rejectedBy: this._bookingData.hostId,
-          reason: note,
-        },
-        bookingEventNames.booking_rejected,
-      ),
+      new BookingRejected(this._id, {
+        userId: this._bookingData.userId,
+        rejectedBy: this._bookingData.hostId,
+        reason: note,
+      }),
     );
     this._status = bookingStatuses.REJECTED;
   }
 
-  public cancel(note?: string) {
+  public cancel(note: string | null) {
     if (this._status !== bookingStatuses.PENDING)
       throw new UnexpectedDataError(this._status, bookingStatuses.PENDING);
     this.apply(
-      new BookingCanceled(
-        this._id,
-        { canceledBy: this._bookingData.userId, reason: note },
-        bookingEventNames.booking_canceled,
-      ),
+      new BookingCanceled(this._id, {
+        hostId: this._bookingData.hostId,
+        canceledBy: this._bookingData.userId,
+        reason: note,
+      }),
     );
     this._status = bookingStatuses.CANCELLED;
   }
@@ -148,11 +155,10 @@ export class BookingEntity extends AggregateRoot<
     if (this._status !== bookingStatuses.PENDING)
       throw new UnexpectedDataError(this._status, bookingStatuses.PENDING);
     this.apply(
-      new BookingExpired(
-        this._id,
-        { expiredAt },
-        bookingEventNames.booking_expired,
-      ),
+      new BookingExpired(this._id, {
+        expiredAt,
+        userId: this._bookingData.userId,
+      }),
     );
     this._status = bookingStatuses.EXPIRED;
   }
@@ -161,11 +167,10 @@ export class BookingEntity extends AggregateRoot<
     if (this._status !== bookingStatuses.PENDING)
       throw new UnexpectedDataError(this._status, bookingStatuses.PENDING);
     this.apply(
-      new BookingConfirmed(
-        this._id,
-        { hostId: this._bookingData.hostId, userId: this._bookingData.userId },
-        bookingEventNames.booking_confirmed,
-      ),
+      new BookingConfirmed(this._id, {
+        hostId: this._bookingData.hostId,
+        userId: this._bookingData.userId,
+      }),
     );
     this._status = bookingStatuses.CONFIRMED;
   }
@@ -174,14 +179,10 @@ export class BookingEntity extends AggregateRoot<
     if (this._status !== bookingStatuses.CONFIRMED)
       throw new UnexpectedDataError(this._status, bookingStatuses.CONFIRMED);
     this.apply(
-      new BookingCompleted(
-        this._id,
-        {
-          userId: this._bookingData.userId,
-          propertyId: this._bookingData.propertyId,
-        },
-        bookingEventNames.booking_completed,
-      ),
+      new BookingCompleted(this._id, {
+        userId: this._bookingData.userId,
+        propertyId: this._bookingData.propertyId,
+      }),
     );
     this._status = bookingStatuses.COMPLETED;
   }
@@ -192,17 +193,5 @@ export class BookingEntity extends AggregateRoot<
 
   public isOwner(id: string) {
     return this._bookingData.hostId === id;
-  }
-
-  get status() {
-    return this._status;
-  }
-
-  get data() {
-    return { ...this._bookingData };
-  }
-
-  get id() {
-    return this._id;
   }
 }

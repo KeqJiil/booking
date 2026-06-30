@@ -11,13 +11,13 @@ export class UoW implements IUoW {
     private readonly txContext: PrismaTxContext,
   ) {}
 
-  async run(
-    task: () => Promise<void>,
+  async run<T>(
+    task: () => Promise<T>,
     isolationLevel: Prisma.TransactionIsolationLevel = 'ReadCommitted',
-  ): Promise<void> {
-    await this.db.$transaction(
+  ): Promise<T> {
+    return this.db.$transaction(
       async (tx: Prisma.TransactionClient) => {
-        await this.txContext.run(tx, task);
+        return this.txContext.run(tx, task);
       },
       { isolationLevel },
     );

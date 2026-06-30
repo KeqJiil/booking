@@ -1,5 +1,21 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, } from '@nestjs/common';
-import { ApiBearerAuth, ApiBody, ApiHeader, ApiOperation, ApiParam, ApiResponse, ApiTags, } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiHeader,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Authorization } from 'src/common/decorators/authorization.decorator';
 import { AccessInfo } from 'src/common/decorators/accessInfo.decorator';
@@ -158,8 +174,11 @@ export class BookingController {
   async rejectBooking(
     @Param('id') id: string,
     @AccessInfo('id') userId: string,
+    @Body() note: { note: string }, // todo
   ) {
-    await this.commandBus.execute(new RejectBookingStatusCommand(userId, id));
+    await this.commandBus.execute(
+      new RejectBookingStatusCommand(userId, id, note.note),
+    );
   }
 
   @ApiOperation({ summary: 'Cancel own booking (USER)' })

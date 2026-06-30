@@ -1,54 +1,50 @@
 import { Injectable } from '@nestjs/common';
 import {
   IBillingRepo,
+  IPaymentCreationData,
   IPaymentData,
   IPaymentDbData,
   IPaymentView,
-} from './billingRepository.interface';
-import { Tx } from 'src/infrastructure/repo/transactions/interfaces/TransactionRepo.interface';
+} from '../../application/abstractions/billingRepository.interface';
 import { PrismaService } from 'src/database/prisma.service';
+import { PrismaTxContext } from '@/infrastructure/Uow/PrismaTxContext';
+import { PaymentId } from '@modules/billing/domain/typedId/paymentId';
 
 @Injectable()
 export class BillingRepository implements IBillingRepo {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ctx: PrismaTxContext,
+  ) {}
 
-  private getDb(tx?: unknown) {
-    return (tx ? tx : this.prisma) as Tx;
-  }
-
-  private getDataType(data: IPaymentDbData) {
-    return {
-      bookingId: data.bookingId,
-      providerPaymentId: data.providerPaymentId!,
-      userId: data.userId,
-      amount: data.amount,
-    };
-  }
-
-  private getViewType(data: IPaymentDbData) {
-    return {
-      userId: data.userId,
-      bookingId: data.bookingId,
-      amount: data.amount,
-      currency: data.currency,
-      id: data.id,
-    };
+  private get db() {
+    return this.ctx.getActiveTransaction() ?? this.prisma;
   }
 
   async getUserPayments(userId: string): Promise<IPaymentView[]> {
-    const data = await this.prisma.payment.findMany({ where: { userId } });
+    const data = await this.db.payment.findMany({ where: { userId } });
     return data.map((el) => this.getViewType(el));
   }
 
-  async getPaymentById(id: string): Promise<IPaymentView | null> {
-    const data = await this.prisma.payment.findUnique({ where: { id } });
+  async getPaymentByIdView(id: string): Promise<IPaymentView | null> {
+    const data = await this.db.payment.findUnique({
+      where: { id: id.toString() },
+    });
     if (!data) return null;
     return this.getViewType(data);
   }
 
-  async createPayment(paymentData: IPaymentData, tx: Tx): Promise<string> {
-    const data = await tx.payment.create({
+  async getPaymentById(id: PaymentId): Promise<IPaymentData | null> {
+    const data = (await this.db
+      .$queryRaw`SELECT * FROM "Payment" WHERE id = ${id} FOR UPDATE SKIP LOCKED`) satisfies IPaymentDbData;
+    if (!data) return null;
+    return this.getDataType(data);
+  }
+
+  async createPayment(paymentData: IPaymentCreationData): Promise<string> {
+    const data = await this.db.payment.create({
       data: {
+        id: paymentData.id.toString(),
         userId: paymentData.userId,
         amount: paymentData.amount,
         bookingId: paymentData.bookingId,
@@ -58,13 +54,11 @@ export class BillingRepository implements IBillingRepo {
   }
 
   async paymentSuccess(
-    bookingId: string,
+    paymentId: PaymentId,
     providerPaymentId: string,
-    tx?: Tx,
   ): Promise<IPaymentData> {
-    const db = this.getDb(tx);
-    const data = await db.payment.update({
-      where: { bookingId },
+    const data = await this.db.payment.update({
+      where: { id: paymentId.toString() },
       data: {
         providerPaymentId,
         status: 'SUCCEEDED',
@@ -73,20 +67,43 @@ export class BillingRepository implements IBillingRepo {
     return this.getDataType(data);
   }
 
-  async paymentFail(bookingId: string, tx?: Tx): Promise<IPaymentData> {
-    const db = this.getDb(tx);
-    const data = await db.payment.update({
-      where: { bookingId },
+  async paymentFail(paymentId: PaymentId): Promise<IPaymentData> {
+    const data = await this.db.payment.update({
+      where: { id: paymentId.toString() },
       data: { status: 'FAILED' },
     });
     return this.getDataType(data);
   }
 
-  async paymentRefund(paymentId: string, tx: Tx): Promise<IPaymentData> {
-    const data = await tx.payment.update({
-      where: { id: paymentId },
+  async paymentRefund(paymentId: PaymentId): Promise<IPaymentData> {
+    const data = await this.db.payment.update({
+      where: { id: paymentId.toString() },
       data: { status: 'REFUNDED' },
     });
     return this.getDataType(data);
+  }
+
+  private getDataType(data: IPaymentDbData): IPaymentData {
+    return {
+      id: new PaymentId(data.id),
+      status: data.status,
+      currency: data.currency,
+      createdAt: data.createdAt,
+      bookingId: data.bookingId,
+      providerPaymentId: data.providerPaymentId!,
+      userId: data.userId,
+      amount: data.amount,
+    };
+  }
+
+  private getViewType(data: IPaymentDbData): IPaymentView {
+    return {
+      userId: data.userId,
+      bookingId: data.bookingId,
+      amount: data.amount,
+      currency: data.currency,
+      id: data.id,
+      createdAt: data.createdAt,
+    };
   }
 }

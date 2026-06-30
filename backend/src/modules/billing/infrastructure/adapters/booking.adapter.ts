@@ -3,7 +3,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   IBookingBillingAdapter,
   IBookingDataForBilling,
-} from './bookingAdapter.interface';
+} from '../../application/abstractions/bookingAdapter.interface';
 import { GetBookingByIdQuery } from 'src/modules/booking/application/queries/booking.query';
 import { IQueryBookings } from 'src/modules/booking/domain/repo-interfaces/IBookingRepo.interface';
 

@@ -17,7 +17,7 @@ export class RejectBookingStatusHandler implements ICommandHandler<RejectBooking
       const entity = await this.repo.getEntityById(command.bookingId);
       if (!entity || !entity.isOwner(command.hostId))
         throw new NotFoundException();
-      entity.reject();
+      entity.reject(command.note);
       await this.repo.save(entity);
     });
   }

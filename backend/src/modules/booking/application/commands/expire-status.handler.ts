@@ -18,7 +18,6 @@ export class ExpireBookingHandler implements ICommandHandler<ExpireBookingStatus
       if (!entity) throw new NotFoundException();
       entity.expire(new Date());
       await this.repo.save(entity);
-      entity.commit();
     });
   }
 }

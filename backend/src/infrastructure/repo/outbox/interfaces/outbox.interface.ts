@@ -20,13 +20,11 @@ export interface IOutboxData<T, TPayload, TID> {
   payload: TPayload;
   status?: IOutboxStatuses;
   retries?: number;
-  processingAt?: Date;
+  processingAt?: Date | null;
 }
 
-export type IOutboxDataView<T, TPayload, TID> = IOutboxData<
-  T,
-  TPayload,
-  TID
+export type IOutboxDataView<T, TPayload, TID> = Required<
+  IOutboxData<T, TPayload, TID>
 > & { id: string };
 
 export interface IOutboxRepository<T, TPayload, TID> {

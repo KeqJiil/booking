@@ -1,8 +1,8 @@
 import { Prisma } from '@prisma/client';
 
 export interface IUoW {
-  run(
-    task: () => Promise<void>,
+  run<T>(
+    task: () => Promise<T>,
     isolationLevel?: Prisma.TransactionIsolationLevel,
-  ): Promise<void>;
+  ): Promise<T>;
 }
