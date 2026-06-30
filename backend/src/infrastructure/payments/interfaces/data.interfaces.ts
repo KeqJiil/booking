@@ -13,3 +13,14 @@ export interface IJobWebhookData {
   amount: number;
   reason: string | null;
 }
+
+export interface IRefundSuccess {
+  paymentId: string;
+  paymentIntentId: string;
+  amount: number;
+}
+
+export interface IRefundFailure {
+  paymentId: string;
+  reason: string | null;
+}

@@ -32,6 +32,7 @@ import {
   CreateBookingCommand,
   RejectBookingStatusCommand,
 } from './application/commands/booking.commands';
+import { RejectNoteDto } from '@modules/booking/application/dto/rejectNote.dto';
 
 @ApiTags('Bookings')
 @ApiBearerAuth()
@@ -174,7 +175,7 @@ export class BookingController {
   async rejectBooking(
     @Param('id') id: string,
     @AccessInfo('id') userId: string,
-    @Body() note: { note: string }, // todo
+    @Body() note: RejectNoteDto,
   ) {
     await this.commandBus.execute(
       new RejectBookingStatusCommand(userId, id, note.note),
@@ -196,7 +197,10 @@ export class BookingController {
   async cancelBooking(
     @Param('id') id: string,
     @AccessInfo('id') userId: string,
+    @Body() note: RejectNoteDto,
   ) {
-    await this.commandBus.execute(new CancelBookingStatusCommand(userId, id));
+    await this.commandBus.execute(
+      new CancelBookingStatusCommand(userId, id, note.note),
+    );
   }
 }

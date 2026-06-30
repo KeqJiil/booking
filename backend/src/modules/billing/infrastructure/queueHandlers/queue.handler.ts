@@ -49,3 +49,4 @@ export class BillingQueueHandler extends WorkerHost {
     }
   }
 }
+// is deprecated

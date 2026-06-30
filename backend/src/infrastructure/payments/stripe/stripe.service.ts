@@ -9,8 +9,12 @@ import { DEFAULT_CURRENCY } from 'src/common/constants/defaultCurrency';
 import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { InjectQueue } from '@nestjs/bullmq';
-import { IJobWebhookData } from '../interfaces/data.interfaces';
-import { paymentConsts } from 'src/common/constants/paymentConsts';
+import {
+  IJobWebhookData,
+  IRefundFailure,
+  IRefundSuccess,
+} from '../interfaces/data.interfaces';
+import { billingEventTypes } from '@modules/billing/domain/events/billingEventTypes';
 
 @Injectable()
 export class StripeService implements IPaymentService {
@@ -100,7 +104,7 @@ export class StripeService implements IPaymentService {
           amount: session.amount_total ?? 0,
           reason: null,
         };
-        await this.queue.add(paymentConsts.payment_success, jobData);
+        await this.queue.add(billingEventTypes.PAYMENT_SUCCESS, jobData);
         break;
       }
 
@@ -116,7 +120,7 @@ export class StripeService implements IPaymentService {
           amount: intent.amount,
           reason: intent.last_payment_error?.message ?? null,
         };
-        await this.queue.add(paymentConsts.payment_failed, jobData);
+        await this.queue.add(billingEventTypes.PAYMENT_FAILED, jobData);
         break;
       }
 
@@ -134,7 +138,27 @@ export class StripeService implements IPaymentService {
           amount: session.amount_total ?? 0,
           reason: 'session_expired',
         };
-        await this.queue.add(paymentConsts.payment_failed, jobData);
+
+        await this.queue.add(billingEventTypes.PAYMENT_FAILED, jobData);
+        break;
+      }
+      case 'charge.refund.updated': {
+        const refund = event.data.object;
+        const paymentId = refund.metadata?.paymentId;
+        if (!paymentId) break;
+
+        if (refund.status === 'succeeded') {
+          await this.queue.add(billingEventTypes.REFUND_SUCCESS, {
+            paymentId,
+            paymentIntentId: refund.payment_intent as string,
+            amount: refund.amount,
+          } as IRefundSuccess);
+        } else if (refund.status === 'failed') {
+          await this.queue.add(billingEventTypes.REFUND_FAILED, {
+            paymentId,
+            reason: refund.failure_reason ?? null,
+          } as IRefundFailure);
+        }
         break;
       }
     }
@@ -143,11 +167,13 @@ export class StripeService implements IPaymentService {
 
   async handleRefund(
     paymentIntendId: string,
+    paymentId: string,
     idempotencyKey: string,
   ): Promise<void> {
     await this.stripe.refunds.create(
       {
         payment_intent: paymentIntendId,
+        metadata: { paymentId },
       },
       { idempotencyKey },
     );

@@ -11,6 +11,7 @@ import { PrismaService } from '@/database/prisma.service';
 import { PrismaTxContext } from '@/infrastructure/Uow/PrismaTxContext';
 import { IOutboxBillingViewData } from '@modules/billing/application/abstractions/BillingOutboxData';
 import { IBillingEventPayloads } from '@modules/billing/domain/events/BillingEventPayloads';
+import { CorrelationContext } from '@/common/context/CollerationContext';
 
 @Injectable()
 export class BillingOutboxRepository extends OutboxRepository<
@@ -18,8 +19,12 @@ export class BillingOutboxRepository extends OutboxRepository<
   IBillingEventPayloads,
   PaymentId
 > {
-  constructor(prisma: PrismaService, ctx: PrismaTxContext) {
-    super(prisma, Object.values(billingEventTypes), ctx);
+  constructor(
+    prisma: PrismaService,
+    ctx: PrismaTxContext,
+    correlation: CorrelationContext,
+  ) {
+    super(prisma, Object.values(billingEventTypes), ctx, correlation);
   }
 
   protected serializePayload(raw: object): InputJsonValue {
@@ -34,6 +39,7 @@ export class BillingOutboxRepository extends OutboxRepository<
       payload: JSON.parse(raw.payload) as IBillingEventPayloads,
       type: raw.type as IBillingEventNames,
       itemId: new PaymentId(raw.itemId),
+      correlationId: raw.correlationId ?? undefined,
     } as IOutboxBillingViewData;
   }
 }

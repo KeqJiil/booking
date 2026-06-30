@@ -32,9 +32,12 @@ import {
   PaymentCreated,
   PaymentFailed,
   PaymentSucceeded,
+  RefundFailed,
   RefundRequested,
+  RefundSucceeded,
 } from '@modules/billing/domain/events/BillingEvents';
 import { IBillingEventPayloads } from '@modules/billing/domain/events/BillingEventPayloads';
+import { UnexpectedInfrastructureDataError } from '@/common/exceptions/infrastructure.exceptions';
 
 @Injectable()
 export class BillingService {
@@ -190,7 +193,7 @@ export class BillingService {
     });
   }
 
-  async refundPayment(
+  public async refundPayment(
     userId: string,
     paymentId: string,
     providerPaymentId: string,
@@ -228,6 +231,49 @@ export class BillingService {
           new RefundRequested(data.id, {
             paymentIntendId,
             idempotencyKey,
+          }),
+        ),
+      );
+    });
+  }
+
+  public async refundSuccess(paymentId: string, paymentIntId: string) {
+    await this.uow.run(async () => {
+      const id = new PaymentId(paymentId);
+      const intentId = new PaymentIntendId(paymentIntId);
+      const additionalData = await this.billingRepo.getPaymentById(id);
+      if (!additionalData)
+        throw new UnexpectedInfrastructureDataError(
+          `Not found payment during refund payment:${id.toString()}, additional data: ${JSON.stringify(additionalData)}`,
+        );
+      await this.outbox.createOutbox(
+        DomainEventOutboxMapper.toOutboxData(
+          new RefundSucceeded(id, {
+            paymentIntendId: intentId,
+            bookingId: additionalData.bookingId,
+            userId: additionalData.userId,
+            amount: additionalData.amount,
+          }),
+        ),
+      );
+    });
+  }
+
+  public async refundFailure(paymentId: string, reason: string | null) {
+    await this.uow.run(async () => {
+      const id = new PaymentId(paymentId);
+      const additionalData = await this.billingRepo.getPaymentById(id);
+      if (!additionalData)
+        throw new UnexpectedInfrastructureDataError(
+          `Not found payment during refund payment:${id.toString()}, additional data: ${JSON.stringify(additionalData)}`,
+        );
+      await this.billingRepo.revertRefund(id);
+      await this.outbox.createOutbox(
+        DomainEventOutboxMapper.toOutboxData(
+          new RefundFailed(id, {
+            userId: additionalData.userId,
+            bookingId: additionalData.bookingId,
+            reason,
           }),
         ),
       );

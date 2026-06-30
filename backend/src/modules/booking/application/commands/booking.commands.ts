@@ -11,6 +11,7 @@ export class CancelBookingStatusCommand {
   constructor(
     public readonly userId: string,
     public readonly bookingId: string,
+    public readonly note: string | null,
   ) {}
 }
 

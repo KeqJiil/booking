@@ -18,6 +18,7 @@ export interface IOutboxData<T, TPayload, TID> {
   itemId: TID;
   type: T;
   payload: TPayload;
+  correlationId?: string;
   status?: IOutboxStatuses;
   retries?: number;
   processingAt?: Date | null;

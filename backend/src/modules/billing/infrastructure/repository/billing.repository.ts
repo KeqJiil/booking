@@ -83,6 +83,14 @@ export class BillingRepository implements IBillingRepo {
     return this.getDataType(data);
   }
 
+  public async revertRefund(id: PaymentId): Promise<IPaymentData> {
+    const data = await this.db.payment.update({
+      where: { id: id.toString() },
+      data: { status: 'SUCCEEDED' },
+    });
+    return this.getDataType(data);
+  }
+
   private getDataType(data: IPaymentDbData): IPaymentData {
     return {
       id: new PaymentId(data.id),

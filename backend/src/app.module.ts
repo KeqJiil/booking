@@ -1,30 +1,29 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { AuthModule } from './modules/auth/auth.module';
+import { StripeModule } from '@/infrastructure/payments/stripe/stripe.module';
+import { IdempotencyModule } from '@modules/idempotency/idempotency.module';
+import { UploadModule } from '@modules/upload/upload.module';
+import { MinioModule } from '@/infrastructure/minio/minio.module';
+import { EventModule } from '@/infrastructure/bullmq/bull.module';
 import { CqrsModule } from '@nestjs/cqrs';
-import { UserModule } from './modules/user/user.module';
-import { BookingModule } from './modules/booking/booking.module';
-import { PropertyModule } from './modules/property/property.module';
-import { ReviewModule } from './modules/review/review.module';
-import { PropertyTypeModule } from './modules/propertyType/propertyType.module';
+import { AuthModule } from '@modules/auth/auth.module';
+import { UserModule } from '@modules/user/user.module';
+import { BookingModule } from '@modules/booking/booking.module';
+import { PropertyModule } from '@modules/property/property.module';
+import { ReviewModule } from '@modules/review/review.module';
+import { PropertyTypeModule } from '@modules/propertyType/propertyType.module';
 import { PassportModule } from '@nestjs/passport';
-import { MyJwtStrategy } from './modules/auth/strategies/jwt.strategy';
 import { BullModule } from '@nestjs/bullmq';
 import { ScheduleModule } from '@nestjs/schedule';
-import { EventEmitterModule } from '@nestjs/event-emitter';
 import { LoggerModule } from 'nestjs-pino';
-import { ChatModule } from './modules/chat/chat.module';
-import { NotificationsModule } from './modules/notifications/notifications.module';
-import { BillingModule } from './modules/billing/billing.module';
-import { MailModule } from './modules/mail/mail.module';
-import { StripeModule } from './infrastructure/payments/stripe/stripe.module';
-import { IdempotencyModule } from './modules/idempotency/idempotency.module';
-import { UploadModule } from './modules/upload/upload.module';
-import { MinioModule } from './infrastructure/minio/minio.module';
-import { RedisModule } from './infrastructure/redis/redis.module';
-import { IdempotencyInterceptor } from './common/interceptors/idempotency.interceptor';
-import { EventModule } from './infrastructure/bullmq/bull.module';
+import { ChatModule } from '@modules/chat/chat.module';
+import { BillingModule } from '@modules/billing/billing.module';
+import { MyJwtStrategy } from '@modules/auth/strategies/jwt.strategy';
+import { IdempotencyInterceptor } from '@/common/interceptors/idempotency.interceptor';
+import { RedisModule } from '@/infrastructure/redis/redis.module';
+import { CorrelationMiddleware } from '@/common/middlewares/correlation-middleware.service';
+import { CorrelationModule } from '@modules/correlations/correlation.module';
 
 @Module({
   imports: [
@@ -66,7 +65,6 @@ import { EventModule } from './infrastructure/bullmq/bull.module';
       }),
     }),
     ScheduleModule.forRoot(),
-    EventEmitterModule.forRoot(),
     LoggerModule.forRoot({
       pinoHttp: {
         transport: {
@@ -80,10 +78,13 @@ import { EventModule } from './infrastructure/bullmq/bull.module';
       },
     }),
     ChatModule,
-    NotificationsModule,
     BillingModule,
-    MailModule,
+    CorrelationModule,
   ],
   providers: [MyJwtStrategy, IdempotencyInterceptor],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(CorrelationMiddleware).forRoutes('*');
+  }
+}

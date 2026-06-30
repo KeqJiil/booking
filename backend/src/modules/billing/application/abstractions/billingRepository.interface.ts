@@ -40,6 +40,7 @@ export interface IBillingRepo {
   ): Promise<IPaymentData>;
   paymentFail(paymentId: PaymentId): Promise<IPaymentData>;
   paymentRefund(paymentId: PaymentId): Promise<IPaymentData>;
+  revertRefund(paymentId: PaymentId): Promise<IPaymentData>;
 }
 
 export interface IPaymentDbData {

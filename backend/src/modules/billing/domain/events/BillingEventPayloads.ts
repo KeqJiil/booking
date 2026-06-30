@@ -23,7 +23,6 @@ export interface IRefundSucceededPayload {
 export interface IRefundFailedPayload {
   userId: string;
   bookingId: string;
-  paymentIntendId: PaymentIntendId;
   reason: string | null;
 }
 

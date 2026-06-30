@@ -18,7 +18,7 @@ export class CancelBookingHandler implements ICommandHandler<CancelBookingStatus
       if (!entity || !entity.isBooker(command.userId))
         throw new NotFoundException();
       try {
-        entity.cancel();
+        entity.cancel(command.note);
       } catch (e) {
         throw new BadRequestException(e);
       }

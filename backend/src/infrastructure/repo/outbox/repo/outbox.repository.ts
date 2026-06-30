@@ -9,6 +9,7 @@ import { PrismaService } from 'src/database/prisma.service';
 import { TypedId } from '@/common/typedId/typedID.generic';
 import { Prisma } from '@prisma/client';
 import { PrismaTxContext } from '../../../Uow/PrismaTxContext';
+import { CorrelationContext } from '@/common/context/CollerationContext';
 
 export abstract class OutboxRepository<
   T extends string,
@@ -19,6 +20,7 @@ export abstract class OutboxRepository<
     private readonly prisma: PrismaService,
     private readonly type: T[],
     private als: PrismaTxContext,
+    private readonly correlation: CorrelationContext,
   ) {}
 
   private get db() {
@@ -31,15 +33,18 @@ export abstract class OutboxRepository<
         type: data.type,
         itemId: data.itemId.toString(),
         payload: this.serializePayload(data.payload),
+        correlationId: this.correlation.get(),
       },
     });
   }
 
   async createBatch(data: IOutboxData<T, TPayload, TID>[]): Promise<void> {
+    const correlationId = this.correlation.get();
     const serialized = data.map((el) => ({
       type: el.type,
       itemId: el.itemId.toString(),
       payload: this.serializePayload(el.payload),
+      correlationId,
     }));
 
     await this.db.outbox.createMany({
@@ -54,7 +59,7 @@ export abstract class OutboxRepository<
       .$queryRaw`UPDATE "Outbox" SET processing_at = NOW(), status = 'PROCESSING' WHERE id IN (
         SELECT id
         FROM "Outbox"
-        WHERE status = ${status}
+        WHERE status = ${status} AND type = ANY(${this.type})
         LIMIT 50
       ) RETURNING *`) satisfies IOutboxDb<T, TPayload, TID>[];
 
@@ -68,7 +73,7 @@ export abstract class OutboxRepository<
       WHERE id IN (
         SELECT id
         FROM "Outbox"
-        WHERE status = 'PROCESSING' AND processing_at <= NOW() - INTERVAL '5 minutes'
+        WHERE status = 'PROCESSING' AND processing_at <= NOW() - INTERVAL '5 minutes' AND type = ANY(${this.type})
         LIMIT 50
         ) RETURNING *`) satisfies IOutboxDb<T, TPayload, TID>[];
 
