@@ -20,7 +20,7 @@ import { UserService } from './user.service';
 import { Authorization } from 'src/common/decorators/authorization.decorator';
 import { UserSettingsDto } from './dto/settings.dto';
 import { AccessInfo } from 'src/common/decorators/accessInfo.decorator';
-import type { Roles } from 'src/common/constants/roleLevels';
+import type { Roles } from '@/common/constants/User/roleLevels';
 
 @ApiTags('User')
 @ApiBearerAuth()

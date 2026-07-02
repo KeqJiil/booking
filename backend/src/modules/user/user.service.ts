@@ -1,140 +1,105 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from 'src/database/prisma.service';
-import { UserSettingsDto } from './dto/settings.dto';
-import { Roles } from 'src/common/constants/roleLevels';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { eventNames } from 'src/common/constants/eventnames';
-import { Logger } from 'nestjs-pino';
-import { IUserCreate } from './types';
-import { Tx } from 'src/infrastructure/repo/transactions/interfaces/TransactionRepo.interface';
+import {BadRequestException, Inject, Injectable} from '@nestjs/common';
+import {UserSettingsDto} from './dto/settings.dto';
+import {Logger} from 'nestjs-pino';
+import {IUserCreationData, IUserOverrideData, IUserSelectData} from './types';
+import type {IUoW} from '@/infrastructure/Uow/UoW.interface';
+import {UOW} from '@/common/constants/providerConstants';
+import {UserRepository} from '@modules/user/infrastructure/repositories/User.Repository';
+import {UserId} from '@modules/auth/domain/typedId/user.id';
+import {IUserStatuses, userStatuses,} from '@/common/constants/User/UserStatuses';
+import {roles} from '@/common/constants/User/roleLevels';
 
 @Injectable()
 export class UserService {
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly eventEmmiter: EventEmitter2,
+    @Inject(UOW) private readonly uow: IUoW,
     private readonly logger: Logger,
+    private readonly repo: UserRepository,
   ) {}
 
-  async createUser(user: IUserCreate) {
-    return this.prisma.user.create({
-      data: {
-        id: user.userId,
-        name: user.name,
-        userSettings: {
-          create: {},
-        },
-      },
-    });
+  async createUser(user: IUserCreationData) {
+    const userId = new UserId(user.userId);
+    await this.repo.insert({ name: user.name, userId });
   }
 
   async hasValidStatus(userId: string) {
-    const data = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { status: true },
-    });
+    const data = await this.getUserById(userId, { status: true });
     if (!data) return false;
-    return data.status === 'ALIVE';
+    return this.checkStatus(data.status);
   }
 
-  async getUserById(userId: string) {
-    return await this.prisma.user.findUnique({
-      where: { id: userId },
-    });
+  async getUserById<T extends IUserSelectData>(userId: string, data: T) {
+    const id = new UserId(userId);
+    return await this.repo.getUserById(id, data);
   }
 
   async updateAvatar(userId: string, url: string) {
-    return await this.prisma.user.update({
-      where: { id: userId },
-      data: { avatarUrl: url },
-    });
+    const override: IUserOverrideData = {
+      avatarUrl: url,
+    };
+    const id = new UserId(userId);
+    await this.repo.save(id, override);
   }
 
   async getSettings(userId: string) {
-    return await this.prisma.userSettings.findUnique({
-      where: { userId },
-    });
-  }
-
-  async getRole(userId: string) {
-    const role = await this.prisma.user.findUnique({
-      where: {
-        id: userId,
-      },
-      select: { role: true },
-    });
-    if (!role) throw new NotFoundException();
-    return role;
+    const id = new UserId(userId);
+    return this.repo.getSettings(id);
   }
 
   async changeSettings(userId: string, settings: UserSettingsDto) {
-    return this.prisma.userSettings.update({
-      where: { id: userId },
-      data: {
-        notifications: settings.notifications,
-        theme: settings.theme,
-      },
-    });
+    const id = new UserId(userId);
+    await this.repo.updateSettings(id, settings.theme);
   }
 
-  async changeRole(userId: string, role: Roles) {
-    const user = await this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        role,
-      },
+  async deleteUser(userId: string, adminId: string) {
+    const usId = new UserId(userId);
+    const adId = new UserId(adminId);
+    await this.uow.run(async () => {
+      const admin = await this.repo.getUserById(adId, {
+        role: true,
+        status: true,
+      });
+      if (
+        !admin ||
+        this.checkStatus(admin.status) ||
+        admin.role !== roles.ADMIN
+      )
+        throw new BadRequestException();
+      await this.repo.save(usId, { status: userStatuses.DELETED });
     });
-    this.eventEmmiter.emit(eventNames.new_role_received, {
-      ...user,
-      userId: user.id,
-    });
+    this.logger.log(`User id:${userId} was deleted`);
   }
 
-  async deleteUser(userId: string) {
-    const user = await this.prisma.user.update({
-      where: {
-        id: userId,
-        role: {
-          not: 'ADMIN',
-        },
-        status: {
-          not: 'DELETED',
-        },
-      },
-      data: {
-        status: 'DELETED',
-      },
-    });
-    this.logger.log(`User ${user.name} id:${user.id} was deleted`);
-    return { id: user.id, status: user.status };
+  public async deleteMyAccount(userId: string) {
+    const id = new UserId(userId);
+    await this.repo.save(id, { status: userStatuses.DELETED });
   }
 
-  async restoreUser(userId: string) {
-    const user = await this.prisma.user.update({
-      where: {
-        id: userId,
-        role: {
-          not: 'ADMIN',
-        },
-        status: {
-          not: 'ALIVE',
-        },
-      },
-      data: {
-        status: 'ALIVE',
-      },
+  async restoreUser(userId: string, adminId: string) {
+    const usId = new UserId(userId);
+    const adId = new UserId(adminId);
+    await this.uow.run(async () => {
+      const admin = await this.repo.getUserById(adId, {
+        role: true,
+        status: true,
+      });
+      if (
+        !admin ||
+        this.checkStatus(admin.status) ||
+        admin.role !== roles.ADMIN
+      )
+        throw new BadRequestException();
+      await this.repo.save(usId, { status: userStatuses.ALIVE });
     });
-    this.logger.log(`User ${user.name} id:${user.id} was restored`);
-    return { id: user.id, status: user.status };
+    this.logger.log(`User id:${userId} was restored`);
   }
 
-  async addPaymentAccount(userId: string, paymentAccountId: string, tx?: Tx) {
-    const db = tx ?? this.prisma;
-    await db.user.update({
-      where: { id: userId },
-      data: {
-        paymentAccountId,
-      },
-    });
+  async addPaymentAccount(userId: string, paymentAccountId: string) {
+    const id = new UserId(userId);
+    await this.repo.save(id, { paymentAccountId });
+  }
+
+  private checkStatus(status: IUserStatuses) {
+    return status === userStatuses.ALIVE;
   }
 }
