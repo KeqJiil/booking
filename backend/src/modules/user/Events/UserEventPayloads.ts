@@ -1,16 +1,17 @@
-export interface IUserCreatedPayload {}
+export interface IUserCreatedPayload {
+  name: string;
+}
 
-export interface IUserDeletedPayload {}
+export interface IUserDeletedPayload {
+  deletedBy: string;
+  reason: string | null;
+}
 
-export interface IUserUpdatedPayload {}
-
-export interface IUserRestoredPayload {}
-
-export interface IUserSettingsUpdatedPayload {}
+export interface IUserRestoredPayload {
+  restoredBy: string;
+}
 
 export type IUserEventPayload =
   | IUserCreatedPayload
   | IUserDeletedPayload
-  | IUserUpdatedPayload
-  | IUserRestoredPayload
-  | IUserSettingsUpdatedPayload;
+  | IUserRestoredPayload;
