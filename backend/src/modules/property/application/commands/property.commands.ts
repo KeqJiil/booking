@@ -1,4 +1,4 @@
-import { Roles } from 'src/common/constants/roleLevels';
+import { Roles } from '@/common/constants/User/roleLevels';
 import {
   IChangeProperty,
   IPlainProperty,

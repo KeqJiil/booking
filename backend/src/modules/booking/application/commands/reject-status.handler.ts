@@ -1,24 +1,24 @@
 import { Inject, NotFoundException } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
-import type { ITransactionRepo } from '../../../../infrastructure/repo/transactions/interfaces/TransactionRepo.interface';
 import type { IBookingRepo } from '../../domain/repo-interfaces/IBookingRepo.interface';
 import { RejectBookingStatusCommand } from './booking.commands';
+import { UOW } from 'src/common/constants/providerConstants';
+import type { IUoW } from 'src/infrastructure/Uow/UoW.interface';
 
 @CommandHandler(RejectBookingStatusCommand)
 export class RejectBookingStatusHandler implements ICommandHandler<RejectBookingStatusCommand> {
   constructor(
-    @Inject('TransactionRepo') private readonly transactions: ITransactionRepo,
+    @Inject(UOW) private readonly uow: IUoW,
     @Inject('BookingRepo') private readonly repo: IBookingRepo,
   ) {}
 
   async execute(command: RejectBookingStatusCommand): Promise<any> {
-    await this.transactions.startTransaction(async (tx) => {
-      const entity = await this.repo.getEntityById(command.bookingId, tx);
+    await this.uow.run(async () => {
+      const entity = await this.repo.getEntityById(command.bookingId);
       if (!entity || !entity.isOwner(command.hostId))
         throw new NotFoundException();
-      entity.reject();
-      await this.repo.save(entity, tx);
-      entity.commit();
+      entity.reject(command.note);
+      await this.repo.save(entity);
     });
   }
 }

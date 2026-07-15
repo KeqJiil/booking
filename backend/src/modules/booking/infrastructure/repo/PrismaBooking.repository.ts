@@ -1,11 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/database/prisma.service';
 import { IBookingRepo } from '../../domain/repo-interfaces/IBookingRepo.interface';
 import { BookingEntity } from '../../domain/entities/booking.entity';
 import { BookingMapper } from '../../application/mappers/booking.mapper';
 import { Decimal } from '@prisma/client/runtime/index-browser';
 import { TBookingStatus } from 'src/common/constants/bookingStatuses';
-import { Tx } from 'src/infrastructure/repo/transactions/interfaces/TransactionRepo.interface';
+import { PrismaTxContext } from '@/infrastructure/Uow/PrismaTxContext';
+import { BookingId } from '../../domain/typedId/BookingId';
+import { DomainEventOutboxMapper } from '@/infrastructure/repo/outbox/repo/outboxEvent.mapper';
+import { OutboxRepository } from '@/infrastructure/repo/outbox/repo/outbox.repository';
+import { IBookingEventNames } from '@modules/booking/domain/events/BookingEventNames';
+import { IBookingEventPayloads } from '@modules/booking/domain/events/BookingEventPayloads';
+import { OUTBOX_REPO } from '@/common/constants/providerConstants';
 
 type IDataReturnType = {
   id: string;
@@ -22,35 +28,28 @@ type IDataReturnType = {
 
 @Injectable()
 export class PrismaBookingRepo implements IBookingRepo {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(OUTBOX_REPO)
+    private readonly outbox: OutboxRepository<
+      IBookingEventNames,
+      IBookingEventPayloads,
+      BookingId
+    >,
+    private readonly ctx: PrismaTxContext,
+  ) {}
 
-  private getDb(tx?: unknown) {
-    return (tx ? tx : this.prisma) as Tx;
+  private get db() {
+    return this.ctx.getActiveTransaction() ?? this.prisma;
   }
 
   async getIdsToComplete(): Promise<{ id: string }[]> {
-    return this.prisma.booking.findMany({
-      where: {
-        AND: {
-          status: 'CONFIRMED',
-          endDate: { lte: new Date() },
-        },
-      },
-      select: {
-        id: true,
-      },
-      take: 200,
-    });
+    return this.db
+      .$queryRaw`SELECT id FROM "Booking" WHERE status = 'CONFIRMED' AND end_date < NOW() LIMIT 200 FOR UPDATE SKIP LOCKED`;
   }
 
-  async getOverlapping(
-    startDate: Date,
-    endDate: Date,
-    propertyId: string,
-    tx?: unknown,
-  ) {
-    const db = this.getDb(tx);
-    return !!(await db.booking.findFirst({
+  async getOverlapping(startDate: Date, endDate: Date, propertyId: string) {
+    return !!(await this.db.booking.findFirst({
       where: {
         propertyId,
         status: {
@@ -69,17 +68,16 @@ export class PrismaBookingRepo implements IBookingRepo {
     }));
   }
 
-  async save(entity: BookingEntity, tx?: unknown): Promise<void> {
-    const db = this.getDb(tx);
-    await db.booking.upsert({
+  async save(entity: BookingEntity): Promise<void> {
+    await this.db.booking.upsert({
       update: {
         status: entity.status,
       },
       where: {
-        id: entity.id,
+        id: entity.id.toString(),
       },
       create: {
-        id: entity.id,
+        id: entity.id.toString(),
         status: entity.status,
         amountDue: entity.data.totalPrice,
         priceAtMoment: entity.data.priceAtMoment,
@@ -90,11 +88,12 @@ export class PrismaBookingRepo implements IBookingRepo {
         days: entity.data.dateData.days,
       },
     });
+
+    await this.uploadEvents(entity);
   }
 
-  async getEntityById(id: string, tx?: unknown): Promise<BookingEntity | null> {
-    const db = this.getDb(tx);
-    const data = (await db.$queryRaw`
+  async getEntityById(id: string): Promise<BookingEntity | null> {
+    const data = (await this.db.$queryRaw`
     SELECT 
       "Booking".id, "Booking".user_id, 
       "Booking".property_id AS "propertyId", "Booking".price_at_moment AS "priceAtTheMoment", 
@@ -107,10 +106,18 @@ export class PrismaBookingRepo implements IBookingRepo {
     FOR UPDATE
     `[0]) as IDataReturnType;
     if (!data) return null;
+    const dataId = new BookingId(data.id);
     return BookingMapper.toEntity({
       ...data,
+      id: dataId,
       priceAtMoment: Number(data.priceAtMoment),
       totalPrice: Number(data.amountDue),
     });
+  }
+
+  private async uploadEvents(aggregate: BookingEntity): Promise<void> {
+    const events = aggregate.getUncommittedEvents();
+    const data = DomainEventOutboxMapper.toOutboxBatch(events);
+    await this.outbox.createBatch(data);
   }
 }

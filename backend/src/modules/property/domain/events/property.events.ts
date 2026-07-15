@@ -1,3 +1,5 @@
+// TODO(events): legacy in-process CQRS events — delete this file once PropertyEntity
+// applies the typed DomainEvents from PropertyEvents.ts and the repo drains them to the outbox.
 import { IProperty } from '../entities/Property.entity';
 
 export class PropertyCreated {

@@ -14,4 +14,7 @@ export const AUTH_USER_REPO = Symbol('AUTH_USER_REPO');
 export const REFRESH_TTL = Symbol('REFRESH_TTL');
 export const EMAIL_FORGOT_PASSWORD_TTL = Symbol('EMAIL_FORGOT_PASSWORD_TTL');
 export const AUTH_EMAIL_FORGOT_REPO = Symbol('AUTH_EMAIL_FORGOT_REPO');
-export const BILLING_OUTBOX_REPO = Symbol('BILLING_OUTBOX_REPO');
+// TODO(events): rename description — this token is used by every module's outbox repo
+// (billing, booking, user, ...), not only billing.
+export const OUTBOX_REPO = Symbol('BILLING_OUTBOX_REPO');
+export const UOW = Symbol('UOW');

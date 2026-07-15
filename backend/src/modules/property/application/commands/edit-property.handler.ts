@@ -11,6 +11,8 @@ export class EditPropertyHandler implements ICommandHandler<EditPropertyCommand>
     private readonly publisher: EventPublisher,
   ) {}
 
+  // TODO(events): drop EventPublisher.mergeObjectContext/commit; wrap read+save in uow.run()
+  // and let repo.save() push PropertyChangedEvent to the outbox in the same tx.
   async execute(command: EditPropertyCommand): Promise<any> {
     const property = await this.repository.getEntityById(
       command.changeProperty.id,

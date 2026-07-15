@@ -1,24 +1,7 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiBody,
-  ApiHeader,
-  ApiOperation,
-  ApiParam,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
-
+import { Body, Controller, Get, HttpCode, Param, Post, UseGuards, } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiHeader, ApiOperation, ApiParam, ApiResponse, ApiTags, } from '@nestjs/swagger';
 import { Authorization } from 'src/common/decorators/authorization.decorator';
-import { BillingService } from './billing.service';
+import { BillingService } from './application/billing.service';
 import { IdempotencyAccess } from 'src/common/decorators/idempotency.decorator';
 import { IdempotencyGuard } from 'src/common/guards/Idempotency.guard';
 import { AccessInfo } from 'src/common/decorators/accessInfo.decorator';

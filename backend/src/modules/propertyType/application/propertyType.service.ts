@@ -29,6 +29,8 @@ export class PropertyTypeService {
     return result;
   }
 
+  // TODO(events): emit PropertyTypeCreatedEvent (domain/events/PropertyTypeEvents.ts) -> outbox
+  // in uow.run() together with save; needs PropertyTypeOutboxRepository + UOW wiring in the module.
   async createType(name: string) {
     const id = randomUUID();
     const type = await this.prisma.save({ id, name });
@@ -39,10 +41,12 @@ export class PropertyTypeService {
     return type;
   }
 
+  // TODO(events): emit PropertyTypeChangedEvent -> outbox in uow.run().
   async changeType(data: IPropertyType) {
     return await this.prisma.save(data);
   }
 
+  // TODO(events): emit PropertyTypeDeletedEvent -> outbox in uow.run().
   async deleteType(id: string) {
     const type = await this.prisma.delete(id);
     this.logger.log(type, `Type ${type.name} with id: ${type.id} was deleted`);

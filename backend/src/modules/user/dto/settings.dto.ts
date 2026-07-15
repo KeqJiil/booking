@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Themes } from '@prisma/client';
-import { IsBoolean, IsEnum, IsOptional } from 'class-validator';
+import { IsEnum, IsOptional } from 'class-validator';
 
 export class UserSettingsDto {
   @ApiPropertyOptional({
@@ -10,13 +10,5 @@ export class UserSettingsDto {
   })
   @IsOptional()
   @IsEnum(Themes)
-  theme?: Themes;
-
-  @ApiPropertyOptional({
-    example: true,
-    description: 'Enable or disable push notifications',
-  })
-  @IsOptional()
-  @IsBoolean()
-  notifications?: boolean;
+  theme: Themes;
 }

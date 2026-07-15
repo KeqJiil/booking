@@ -34,6 +34,8 @@ export class RevokeAllSessionCommandHandler implements ICommandHandler<RevokeAll
     if (payload.userId) {
       const userId = new UserId(payload.userId);
       await this.sessionRepo.deleteAllByUserId(userId);
+      // TODO(events): emit SessionRevokedEvent (all sessions) -> outbox, same caveat as
+      // logout.handler.ts about Redis vs Postgres outbox atomicity.
       return;
     }
     throw new UnauthorizedException();

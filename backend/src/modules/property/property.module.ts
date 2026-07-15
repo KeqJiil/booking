@@ -19,6 +19,11 @@ import { DeleteImagesCommandHandler } from './application/commands/delete-images
 import { TRANSACTION_REPO } from 'src/common/constants/providerConstants';
 import { BullModule } from '@nestjs/bullmq';
 
+// TODO(events): outbox wiring —
+//  - create PropertyOutboxRepository (extends OutboxRepository<IPropertyEventNames, ...>)
+//    and provide it as OUTBOX_REPO + UOW -> UoW, like billing.module.ts
+//  - remove PropertyCreated/Changed/DeletedHandler bridges and TRANSACTION_REPO
+//    once handlers are migrated to UoW + outbox
 @Module({
   imports: [
     PrismaModule,

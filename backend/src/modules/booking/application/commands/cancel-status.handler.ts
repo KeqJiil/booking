@@ -1,28 +1,28 @@
 import { BadRequestException, Inject, NotFoundException } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { CancelBookingStatusCommand } from './booking.commands';
-import type { ITransactionRepo } from '../../../../infrastructure/repo/transactions/interfaces/TransactionRepo.interface';
 import type { IBookingRepo } from '../../domain/repo-interfaces/IBookingRepo.interface';
+import { UOW } from '../../../../common/constants/providerConstants';
+import type { IUoW } from 'src/infrastructure/Uow/UoW.interface';
 
 @CommandHandler(CancelBookingStatusCommand)
 export class CancelBookingHandler implements ICommandHandler<CancelBookingStatusCommand> {
   constructor(
-    @Inject('TransactionRepo') private readonly transactions: ITransactionRepo,
+    @Inject(UOW) private readonly uow: IUoW,
     @Inject('BookingRepo') private readonly repo: IBookingRepo,
   ) {}
 
   async execute(command: CancelBookingStatusCommand): Promise<any> {
-    await this.transactions.startTransaction(async (tx) => {
-      const entity = await this.repo.getEntityById(command.bookingId, tx);
+    await this.uow.run(async () => {
+      const entity = await this.repo.getEntityById(command.bookingId);
       if (!entity || !entity.isBooker(command.userId))
         throw new NotFoundException();
       try {
-        entity.cancel();
+        entity.cancel(command.note);
       } catch (e) {
         throw new BadRequestException(e);
       }
-      await this.repo.save(entity, tx);
-      entity.commit();
+      await this.repo.save(entity);
     });
   }
 }

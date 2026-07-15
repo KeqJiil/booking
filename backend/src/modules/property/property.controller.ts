@@ -37,7 +37,7 @@ import {
   FindPropertyByIdQuery,
   FindPropertyBySearchParamsQuery,
 } from './application/queries/property.queries';
-import type { Roles } from 'src/common/constants/roleLevels';
+import type { Roles } from '@/common/constants/User/roleLevels';
 
 @ApiTags('Property')
 @Controller('property')

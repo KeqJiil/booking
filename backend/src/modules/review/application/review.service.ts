@@ -24,6 +24,9 @@ export class ReviewService {
     return data;
   }
 
+  // TODO(events): replace EventEmitter2 with outbox like BillingService — wrap save +
+  // ReviewCreatedEvent (domain/events/ReviewEvents.ts) in uow.run(), using
+  // DomainEventOutboxMapper + OUTBOX_REPO (ReviewOutboxRepository — needs to be created).
   public async createReview(data: CreateReviewDto, userId: string) {
     const cache = await this.dataInCache(userId);
     await this.repo.save({
@@ -36,11 +39,13 @@ export class ReviewService {
     this.eventEmmiter.emit(eventNames.new_review_received, { ...data, userId });
   }
 
+  // TODO(events): ReviewUpdatedEvent -> outbox in uow.run() instead of EventEmitter2.
   public async changeReview(id: string, data: ChangeReviewDto, userId: string) {
     await this.repo.changeReveiew({ id, ...data }, userId);
     this.eventEmmiter.emit(eventNames.review_edited, { ...data, userId });
   }
 
+  // TODO(events): no event is emitted at all — add ReviewDeletedEvent -> outbox in uow.run().
   public async deleteReview(id: string, userId: string) {
     await this.repo.deleteReview(id, userId);
   }

@@ -1,3 +1,4 @@
+// TODO(events): delete after outbox migration (see propertyCreated.handler.ts).
 import { EventsHandler, IEventHandler } from '@nestjs/cqrs';
 import { PropertyChanged } from '../../domain/events/property.events';
 import { EventEmitter2 } from '@nestjs/event-emitter';

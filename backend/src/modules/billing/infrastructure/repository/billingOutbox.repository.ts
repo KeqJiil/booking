@@ -1,38 +1,45 @@
 import { Injectable } from '@nestjs/common';
-import { OutboxRepository } from '../../../../infrastructure/repo/outbox/repo/outbox.repository';
-import { IOutboxDb } from '../../../../infrastructure/repo/outbox/interfaces/outboxDb.interface';
+import { OutboxRepository } from '@/infrastructure/repo/outbox/repo/outbox.repository';
+import { IOutboxDb } from '@/infrastructure/repo/outbox/interfaces/outboxDb.interface';
 import {
-  BillingOutboxTypes,
-  IBillingOutboxTypes,
-  IOutboxBillingPayload,
-  IOutboxBillingViewData,
-} from './billingOutbox.types';
+  billingEventTypes,
+  IBillingEventNames,
+} from '../../domain/events/billingEventTypes';
 import { PaymentId } from '../../domain/typedId/paymentId';
-import { JsonValue } from '@prisma/client/runtime/client';
-import { PrismaService } from '../../../../database/prisma.service';
+import { InputJsonValue } from '@prisma/client/runtime/client';
+import { PrismaService } from '@/database/prisma.service';
+import { PrismaTxContext } from '@/infrastructure/Uow/PrismaTxContext';
+import { IOutboxBillingViewData } from '@modules/billing/application/abstractions/BillingOutboxData';
+import { IBillingEventPayloads } from '@modules/billing/domain/events/BillingEventPayloads';
+import { CorrelationContext } from '@/common/context/CollerationContext';
 
 @Injectable()
 export class BillingOutboxRepository extends OutboxRepository<
-  IBillingOutboxTypes,
-  IOutboxBillingPayload,
+  IBillingEventNames,
+  IBillingEventPayloads,
   PaymentId
 > {
-  constructor(prisma: PrismaService) {
-    super(prisma, Object.values(BillingOutboxTypes));
+  constructor(
+    prisma: PrismaService,
+    ctx: PrismaTxContext,
+    correlation: CorrelationContext,
+  ) {
+    super(prisma, Object.values(billingEventTypes), ctx, correlation);
   }
 
-  protected serializePayload(raw: object): JsonValue {
-    return raw as unknown as JsonValue;
+  protected serializePayload(raw: object): InputJsonValue {
+    return JSON.stringify(raw);
   }
 
   protected fromDb(
-    raw: IOutboxDb<string, object, string>,
+    raw: IOutboxDb<string, string, string>,
   ): IOutboxBillingViewData {
     return {
       ...raw,
-      payload: raw.payload as IOutboxBillingPayload,
-      type: raw.type as IBillingOutboxTypes,
+      payload: JSON.parse(raw.payload) as IBillingEventPayloads,
+      type: raw.type as IBillingEventNames,
       itemId: new PaymentId(raw.itemId),
+      correlationId: raw.correlationId ?? undefined,
     } as IOutboxBillingViewData;
   }
 }

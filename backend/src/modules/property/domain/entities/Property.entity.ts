@@ -48,6 +48,13 @@ export interface IProperty {
   address: Address;
 }
 
+// TODO(events): migrate to the typed event pattern like BookingEntity:
+//  - extend AggregateRoot<DomainEvent<IPropertyEventPayloads, PropertyId, IPropertyEventNames>>
+//  - apply() the new events from domain/events/PropertyEvents.ts (Created/Changed/Deleted/ImagesAdded/ImagesDeleted)
+//    instead of the legacy classes from property.events.ts
+//  - updateImages() currently applies no event at all — apply PropertyImagesAdded/DeletedEvent there
+//  - switch _id from raw string to PropertyId (typedId/PropertyId.ts already exists)
+//  - then delete domain/events/property.events.ts
 export class PropertyEntity extends AggregateRoot {
   constructor(
     private _props: IProperty,

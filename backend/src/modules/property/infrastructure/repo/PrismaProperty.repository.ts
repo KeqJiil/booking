@@ -6,6 +6,10 @@ import { PropertyMapper } from '../../application/mappers/property.mapper';
 import { propertyPlainSelect } from './prisma.property.select';
 import { Tx } from 'src/infrastructure/repo/transactions/interfaces/TransactionRepo.interface';
 
+// TODO(events): migrate to the booking repo pattern (PrismaBooking.repository.ts):
+//  - replace the explicit `tx?: unknown` parameter with PrismaTxContext (ALS) + UoW
+//  - inject OUTBOX_REPO (PropertyOutboxRepository — needs to be created) and drain
+//    entity.getUncommittedEvents() into the outbox at the end of save() (uploadEvents)
 @Injectable()
 export class PrismaPropertyRepository implements IPropertyRepo {
   constructor(private readonly prisma: PrismaService) {}

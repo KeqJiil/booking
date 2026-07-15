@@ -11,6 +11,9 @@ export class CreatePropertyHandler implements ICommandHandler<CreatePropertyComm
     private readonly publisher: EventPublisher,
   ) {}
 
+  // TODO(events): drop EventPublisher.mergeObjectContext/commit (in-process CQRS bus).
+  // Wrap in uow.run() like CreateBookingHandler — repo.save() will drain the entity's
+  // uncommitted events into the outbox in the same tx.
   async execute(command: CreatePropertyCommand): Promise<any> {
     const property = PropertyMapper.toEntity(command.data);
     const propertyWithEvents = this.publisher.mergeObjectContext(property);

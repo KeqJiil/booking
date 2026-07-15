@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
-import { roleLevels, Roles } from '../constants/roleLevels';
+import { roleLevels, Roles } from '../constants/User/roleLevels';
 
 @Injectable()
 export class MyAuthGuard extends AuthGuard('myJwt') {

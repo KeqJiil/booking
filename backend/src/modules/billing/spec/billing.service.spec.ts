@@ -1,19 +1,19 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { createMock } from '@golevelup/ts-jest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { BillingService } from '../billing.service';
+import { BillingService } from '../application/billing.service';
 import type { IPaymentService } from 'src/infrastructure/payments/interfaces/paymentService.interface';
 import type {
   IBillingRepo,
   IPaymentData,
-} from '../infrastructure/repository/billingRepository.interface';
+} from '../application/abstractions/billingRepository.interface';
 import { UserService } from 'src/modules/user/user.service';
 import { IdempotencyService } from 'src/modules/idempotency/idempotency.service';
 import type { ITransactionRepo } from 'src/infrastructure/repo/transactions/interfaces/TransactionRepo.interface';
 import { BookingProviderAdapter } from '../infrastructure/adapters/booking.adapter';
 import { OutboxRepository } from 'src/infrastructure/repo/outbox/repo/outbox.repository';
 import {
-  BILLING_OUTBOX_REPO,
+  OUTBOX_REPO,
   PRISMA_TRANSACTION_CLIENT,
   STRIPE_PAYMENT_CLIENT,
 } from 'src/common/constants/providerConstants';
@@ -41,7 +41,7 @@ describe('BillingService', () => {
         },
         { provide: 'BILLING_REPOSITORY', useValue: createMock<IBillingRepo>() },
         {
-          provide: BILLING_OUTBOX_REPO,
+          provide: OUTBOX_REPO,
           useValue: createMock<OutboxRepository<any, any, any>>(),
         },
         { provide: UserService, useValue: createMock<UserService>() },
@@ -63,7 +63,7 @@ describe('BillingService', () => {
     service = module.get(BillingService);
     paymentService = module.get(STRIPE_PAYMENT_CLIENT);
     billingRepo = module.get('BILLING_REPOSITORY');
-    outbox = module.get(BILLING_OUTBOX_REPO);
+    outbox = module.get(OUTBOX_REPO);
     userService = module.get(UserService);
     idempotency = module.get(IdempotencyService);
     transaction = module.get(PRISMA_TRANSACTION_CLIENT);

@@ -1,8 +1,9 @@
 import { Global, Module } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
 import { TransactionRepo } from 'src/infrastructure/repo/transactions/repo/Transaction.repository';
-import { OutboxRepository } from 'src/infrastructure/repo/outbox/repo/outbox.repository';
 import { PRISMA_TRANSACTION_CLIENT } from 'src/common/constants/providerConstants';
+import { UoW } from '../infrastructure/Uow/UoW';
+import { PrismaTxContext } from '../infrastructure/Uow/PrismaTxContext';
 
 @Global()
 @Module({
@@ -10,8 +11,9 @@ import { PRISMA_TRANSACTION_CLIENT } from 'src/common/constants/providerConstant
     PrismaService,
     TransactionRepo,
     { provide: PRISMA_TRANSACTION_CLIENT, useExisting: TransactionRepo },
-    OutboxRepository,
+    UoW,
+    PrismaTxContext,
   ],
-  exports: [PrismaService, OutboxRepository, PRISMA_TRANSACTION_CLIENT],
+  exports: [PrismaService, PRISMA_TRANSACTION_CLIENT, UoW, PrismaTxContext],
 })
 export class PrismaModule {}

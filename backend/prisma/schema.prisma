@@ -27,7 +27,6 @@ model User {
   bookings        Booking[]
   message         Message[]
   reviews         Review[]
-  notifications   Notification[]
   idempotencyKeys IdempotencyKey[]
   payments        Payment[]
 
@@ -54,10 +53,7 @@ model AuthCredential {
 model UserSettings {
   id String @id @default(uuid())
 
-  theme                  Themes  @default(LIGHT)
-  notifications          Boolean @default(true)
-  receiveMarketingEmails Boolean @default(false)
-  receiveBookingUpdates  Boolean @default(true)
+  theme Themes @default(LIGHT)
 
   userId String @unique
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -209,22 +205,6 @@ model ChatUser {
   chat   Chat   @relation(fields: [chatId], references: [id])
 }
 
-model Notification {
-  id String @id @default(uuid())
-
-  type NotificationTypes
-  text String
-
-  payload Json?
-
-  userId String @map("user_id")
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  isSeen Boolean @default(false) @map("is_seen")
-
-  createdAt DateTime @default(now()) @map("created_at")
-}
-
 model IdempotencyKey {
   id String @id @default(uuid())
 
@@ -273,6 +253,8 @@ model Outbox {
   status  OutboxStatuses @default(PENDING)
 
   retries Int @default(0)
+
+  correlationId String? @map("correlation_id")
 
   processingAt DateTime? @map("processing_at")
   createdAt    DateTime  @default(now()) @map("created_at")

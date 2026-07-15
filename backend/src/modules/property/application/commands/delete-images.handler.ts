@@ -7,6 +7,8 @@ import type { IPropertyRepo } from '../../domain/repo-interface/IPropertyRepo.in
 export class DeleteImagesCommandHandler implements ICommandHandler<DeleteImagesCommand> {
   constructor(@Inject('IPropertyRepo') private repository: IPropertyRepo) {}
 
+  // TODO(events): wrap in uow.run(); entity.updateImages() should apply
+  // PropertyImagesDeletedEvent so repo.save() lands it in the outbox in the same tx.
   async execute(command: DeleteImagesCommand): Promise<any> {
     const entity = await this.repository.getEntityById(command.propertyId);
     if (!entity.isHost(command.userId)) throw new ForbiddenException();

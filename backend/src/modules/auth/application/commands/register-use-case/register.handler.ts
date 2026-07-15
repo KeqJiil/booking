@@ -30,13 +30,22 @@ export class RegisterCommandHandler implements ICommandHandler<RegisterCommand> 
     @Inject(AUTH_QUEUE) private readonly authQueue: IAuthQueue,
   ) {}
 
+  // TODO(events): migrate to outbox like billing/booking:
+  //  1. Wrap userService.createUser + authRepo.save in uow.run() — right now they are
+  //     separate writes with no transaction at all.
+  //  2. Replace authQueue.post(EventEmitter2) with AuthUserRegisteredEvent -> outbox
+  //     (domain/events/AuthEvents.ts already exists), written in the same tx.
+  //  3. registerRepo (Redis confirmation uuid) stays outside the tx — it should be done
+  //     by the consumer of AUTH_USER_REGISTERED, not here.
   async execute(command: RegisterCommand): Promise<void> {
     const { email, name } = command.data;
     const userId = new UserId(randomUUID());
     const authId = new AuthId(randomUUID());
     const emailVO = Email.create(email);
     const existing = await this.authRepo.getByEmail(emailVO);
+
     if (existing) throw new ConflictException('Email already in use');
+
     const password = await this.crypto.crypto(command.data.password);
     const authUser = AuthUser.create(authId, userId, emailVO, password);
     const newUser = await this.userService.createUser({
@@ -45,6 +54,8 @@ export class RegisterCommandHandler implements ICommandHandler<RegisterCommand> 
     });
     await this.authRepo.save(authUser);
     const uuid = randomUUID();
+    // FIXME: userService.createUser() returns void — newUser is undefined and
+    // `newUser.name` throws on every registration. Use `name` from the command instead.
     const queueData = {
       username: newUser.name,
       email,

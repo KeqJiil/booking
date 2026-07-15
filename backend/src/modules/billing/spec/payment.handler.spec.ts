@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { createMock } from '@golevelup/ts-jest';
 import { CommandBus } from '@nestjs/cqrs';
 import { PaymentsQueueHandler } from '../infrastructure/queueHandlers/payment.handler';
-import { BillingService } from '../billing.service';
+import { BillingService } from '../application/billing.service';
 import { Job } from 'bullmq';
 import { PayBookingStatusCommand } from '../../booking/application/commands/booking.commands';
 

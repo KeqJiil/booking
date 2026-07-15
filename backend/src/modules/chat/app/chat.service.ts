@@ -4,6 +4,10 @@ import type {
   ICreateChatData,
 } from '../domain/interfaces/chatRepository.interface';
 
+// TODO(events): chat has no domain events yet. Decide: it can stay a pure consumer of
+// BOOKING_CONFIRMED (chat room creation), but if other modules ever need chat facts
+// (MessageSent, ChatCreated...), create domain/events + ChatOutboxRepository following
+// the billing/booking pattern.
 @Injectable()
 export class ChatService {
   constructor(@Inject('ChatRepo') private readonly repo: IChatRepository) {}

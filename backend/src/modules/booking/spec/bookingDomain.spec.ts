@@ -1,5 +1,7 @@
 import { TBookingStatus } from 'src/common/constants/bookingStatuses';
 import { BookingEntity } from '../domain/entities/booking.entity';
+import { randomUUID } from 'crypto';
+import { BookingId } from '../domain/typedId/BookingId';
 
 describe('BookingEntity', () => {
   const validData = {
@@ -19,13 +21,14 @@ describe('BookingEntity', () => {
     startDate: new Date(123),
     endDate: new Date(312321),
     status: 'PENDING' as TBookingStatus,
-    id: '1321',
+    id: new BookingId(randomUUID()),
     totalPrice: 131,
     hostId: '1211',
   };
 
   it('should create entity', () => {
-    const entity = BookingEntity.create(validData);
+    const id = new BookingId(randomUUID());
+    const entity = BookingEntity.create(id, validData);
     expect(entity.data.priceAtMoment).toBe(validData.priceAtMoment);
   });
 
@@ -44,7 +47,8 @@ describe('BookingEntity', () => {
 
   it('should throw an error', () => {
     expect(() => {
-      const entity = BookingEntity.create(validData);
+      const id = new BookingId(randomUUID());
+      const entity = BookingEntity.create(id, validData);
       entity.complete();
     }).toThrow(Error);
   });

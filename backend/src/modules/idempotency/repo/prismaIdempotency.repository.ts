@@ -1,16 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { IIdempotencyRepo } from '../interfaces/idempotencyRepo.interface';
-import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/database/prisma.service';
-
-type Tx = Prisma.TransactionClient;
+import { PrismaTxContext } from '@/infrastructure/Uow/PrismaTxContext';
 
 @Injectable()
 export class PrismaIdempotencyRepo implements IIdempotencyRepo {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ctx: PrismaTxContext,
+  ) {}
 
-  async find(key: string, tx: Tx): Promise<any> {
-    const { userId, response } = await tx.idempotencyKey.findFirstOrThrow({
+  private get db() {
+    return this.ctx.getActiveTransaction() ?? this.prisma;
+  }
+
+  async find(key: string): Promise<any> {
+    const { userId, response } = await this.db.idempotencyKey.findFirstOrThrow({
       where: {
         key,
       },
@@ -18,8 +23,8 @@ export class PrismaIdempotencyRepo implements IIdempotencyRepo {
     return { userId, response };
   }
 
-  async create(key: string, userId: string, tx: Tx): Promise<string> {
-    const { id } = await tx.idempotencyKey.create({
+  async create(key: string, userId: string): Promise<string> {
+    const { id } = await this.db.idempotencyKey.create({
       data: {
         key,
         userId,
@@ -29,13 +34,8 @@ export class PrismaIdempotencyRepo implements IIdempotencyRepo {
     return id;
   }
 
-  async addInfo(
-    key: string,
-    statusCode: number,
-    data: any,
-    tx: Tx,
-  ): Promise<void> {
-    await tx.idempotencyKey.updateMany({
+  async addInfo(key: string, statusCode: number, data: any): Promise<void> {
+    await this.db.idempotencyKey.updateMany({
       where: { key },
       data: {
         statusCode,
@@ -45,7 +45,7 @@ export class PrismaIdempotencyRepo implements IIdempotencyRepo {
   }
 
   async delete(): Promise<void> {
-    await this.prisma.idempotencyKey.deleteMany({
+    await this.db.idempotencyKey.deleteMany({
       where: {
         expiredAt: {
           lte: new Date(),

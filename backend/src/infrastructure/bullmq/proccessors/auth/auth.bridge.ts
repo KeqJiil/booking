@@ -10,6 +10,9 @@ import type {
 import type { IRegisterQueue } from './interfaces/IRegisterData.interface';
 import { Logger } from 'nestjs-pino';
 
+// TODO(events): the mail module was removed — jobs pushed to the 'mail' queue here have
+// NO consumer anymore. Delete this bridge once auth emits AuthUserRegistered/AccountVerified/
+// PasswordChanged through the outbox and the new event-driven notification flow consumes them.
 @Injectable()
 export class AuthBullBridge {
   constructor(

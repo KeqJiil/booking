@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { IPaymentService } from 'src/infrastructure/payments/interfaces/paymentService.interface';
-import type { Stripe } from 'stripe';
+import Stripe from 'stripe';
 import {
   ICreateSessionPayment,
   IPaymentSessionResult,
@@ -11,9 +11,10 @@ import { Queue } from 'bullmq';
 import { InjectQueue } from '@nestjs/bullmq';
 import {
   IJobWebhookData,
-  IPaymentMetadata,
+  IRefundFailure,
+  IRefundSuccess,
 } from '../interfaces/data.interfaces';
-import { paymentConsts } from 'src/common/constants/paymentConsts';
+import { billingEventTypes } from '@modules/billing/domain/events/billingEventTypes';
 
 @Injectable()
 export class StripeService implements IPaymentService {
@@ -66,9 +67,10 @@ export class StripeService implements IPaymentService {
         metadata: {
           bookingId: data.bookingId,
           userId: data.userId,
+          paymentId: data.paymentId,
         },
-        success_url: 'http://localhost:5173/',
-        cancel_url: 'http://localhost:5173/',
+        success_url: this.config.getOrThrow('url_payment_success'),
+        cancel_url: this.config.getOrThrow('url_payment_cancel'),
       },
       {
         idempotencyKey: data.idempotencyKey,
@@ -87,30 +89,77 @@ export class StripeService implements IPaymentService {
       this.config.getOrThrow('STRIPE_WH'),
     );
 
-    const session = event.data.object as any;
-    const metadata = session.metadata as IPaymentMetadata;
-
-    if (!metadata?.bookingId) return event;
-
-    const jobData: IJobWebhookData = {
-      userId: metadata.userId,
-      bookingId: metadata.bookingId,
-      paymentIntentId: session.payment_intent as string,
-    };
-
     switch (event.type) {
       case 'checkout.session.completed': {
-        await this.queue.add(paymentConsts.payment_success, jobData);
+        const session = event.data.object;
+        if (!session.metadata)
+          throw new Error('Missing metadata on Stripe session');
+        const metadata = session.metadata;
+        const jobData: IJobWebhookData = {
+          userId: metadata.userId,
+          bookingId: metadata.bookingId,
+          paymentId: metadata.paymentId,
+          paymentIntentId: session.payment_intent as string,
+          currency: session.currency ?? 'usd',
+          amount: session.amount_total ?? 0,
+          reason: null,
+        };
+        await this.queue.add(billingEventTypes.PAYMENT_SUCCESS, jobData);
         break;
       }
 
       case 'payment_intent.payment_failed': {
-        await this.queue.add(paymentConsts.payment_failed, jobData);
+        const intent = event.data.object;
+        const metadata = intent.metadata;
+        const jobData: IJobWebhookData = {
+          userId: metadata.userId,
+          bookingId: metadata.bookingId,
+          paymentId: metadata.paymentId,
+          paymentIntentId: intent.id,
+          currency: intent.currency,
+          amount: intent.amount,
+          reason: intent.last_payment_error?.message ?? null,
+        };
+        await this.queue.add(billingEventTypes.PAYMENT_FAILED, jobData);
         break;
       }
 
       case 'checkout.session.expired': {
-        await this.queue.add(paymentConsts.payment_failed, jobData);
+        const session = event.data.object;
+        if (!session.metadata)
+          throw new Error('Missing metadata on Stripe session');
+        const metadata = session.metadata;
+        const jobData: IJobWebhookData = {
+          userId: metadata.userId,
+          bookingId: metadata.bookingId,
+          paymentId: metadata.paymentId,
+          paymentIntentId: (session.payment_intent as string) ?? null,
+          currency: session.currency ?? 'usd',
+          amount: session.amount_total ?? 0,
+          reason: 'session_expired',
+        };
+
+        await this.queue.add(billingEventTypes.PAYMENT_FAILED, jobData);
+        break;
+      }
+      case 'charge.refund.updated': {
+        const refund = event.data.object;
+        const paymentId = refund.metadata?.paymentId;
+        if (!paymentId) break;
+
+        if (refund.status === 'succeeded') {
+          await this.queue.add(billingEventTypes.REFUND_SUCCESS, {
+            paymentId,
+            paymentIntentId: refund.payment_intent as string,
+            amount: refund.amount,
+          } as IRefundSuccess);
+        } else if (refund.status === 'failed') {
+          await this.queue.add(billingEventTypes.REFUND_FAILED, {
+            paymentId,
+            reason: refund.failure_reason ?? null,
+          } as IRefundFailure);
+        }
+        break;
       }
     }
     return event;
@@ -118,11 +167,13 @@ export class StripeService implements IPaymentService {
 
   async handleRefund(
     paymentIntendId: string,
+    paymentId: string,
     idempotencyKey: string,
   ): Promise<void> {
     await this.stripe.refunds.create(
       {
         payment_intent: paymentIntendId,
+        metadata: { paymentId },
       },
       { idempotencyKey },
     );

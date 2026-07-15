@@ -3,23 +3,24 @@ import { createMock } from '@golevelup/ts-jest';
 import { ConfirmBookingStatusHandler } from '../application/commands/confirm-status.handler';
 import { ConfirmBookingStatusCommand } from '../application/commands/booking.commands';
 import type { IBookingRepo } from '../domain/repo-interfaces/IBookingRepo.interface';
-import type { ITransactionRepo } from 'src/infrastructure/repo/transactions/interfaces/TransactionRepo.interface';
 import { BookingEntity } from '../domain/entities/booking.entity';
 import { TBookingStatus } from 'src/common/constants/bookingStatuses';
 import { NotFoundException } from '@nestjs/common';
 import { UnexpectedDataError } from '../../../common/exceptions/entityDomain.exceptions';
+import { BookingId } from '../domain/typedId/BookingId';
+import { UOW } from 'src/common/constants/providerConstants';
+import type { IUoW } from 'src/infrastructure/Uow/UoW.interface';
 
 describe('ConfirmBookingStatusHandler', () => {
   let handler: ConfirmBookingStatusHandler;
-  let transactions: jest.Mocked<ITransactionRepo>;
   let repo: jest.Mocked<IBookingRepo>;
+  let uow: jest.Mocked<IUoW>;
 
-  const mockTx = {} as any;
   const command = new ConfirmBookingStatusCommand('host-1', 'booking-1');
 
   const makeEntity = (hostId: string, status: TBookingStatus = 'PENDING') =>
     BookingEntity.fromDB({
-      id: 'booking-1',
+      id: new BookingId('booking-1'),
       userId: 'user-1',
       hostId,
       propertyId: 'prop-1',
@@ -35,19 +36,15 @@ describe('ConfirmBookingStatusHandler', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ConfirmBookingStatusHandler,
-        {
-          provide: 'TransactionRepo',
-          useValue: createMock<ITransactionRepo>(),
-        },
         { provide: 'BookingRepo', useValue: createMock<IBookingRepo>() },
+        { provide: UOW, useValue: createMock<IUoW>() },
       ],
     }).compile();
 
     handler = module.get(ConfirmBookingStatusHandler);
-    transactions = module.get('TransactionRepo');
     repo = module.get('BookingRepo');
-
-    transactions.startTransaction.mockImplementation(async (cb) => cb(mockTx));
+    uow = module.get(UOW);
+    uow.run.mockImplementation((task) => task());
   });
 
   describe('happy path', () => {
@@ -59,7 +56,7 @@ describe('ConfirmBookingStatusHandler', () => {
       jest.spyOn(entity, 'commit');
       await handler.execute(command);
       expect(repo.save).toHaveBeenCalledTimes(1);
-      expect(transactions.startTransaction).toHaveBeenCalledTimes(1);
+      expect(uow.run).toHaveBeenCalledTimes(1);
     });
   });
 

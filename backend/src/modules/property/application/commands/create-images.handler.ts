@@ -13,6 +13,8 @@ export class AddImagesCommandHandler implements ICommandHandler<AddImagesCommand
     @Inject('IPropertyRepo') private repository: IPropertyRepo,
   ) {}
 
+  // TODO(events): switch to UOW/PrismaTxContext; entity.updateImages() should apply
+  // PropertyImagesAddedEvent so repo.save() lands it in the outbox in the same tx.
   async execute(command: AddImagesCommand): Promise<void> {
     return await this.transactions.startTransaction(async (tx: unknown) => {
       const entity = await this.repository.getEntityById(

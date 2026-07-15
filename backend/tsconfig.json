@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
+    "module": "commonjs",
+    "moduleResolution": "node",
     "resolvePackageJsonExports": true,
     "esModuleInterop": true,
     "isolatedModules": true,
@@ -21,6 +21,14 @@
     "noImplicitAny": false,
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
+    "paths": {
+      "stripe": ["./node_modules/stripe/esm/stripe.esm.node.d.ts"],
+      "@modules/*": ["./src/modules/*"],
+      "@infrastructure/*": [".src/infrastructure/*"],
+      "@common/*": [".src/common"],
+      "@/*": ["./src/*"]
+    },
     "types": ["node", "jest", "multer"]
-  }
+  },
+  "exclude": ["node_modules", "dist", "legacy"]
 }

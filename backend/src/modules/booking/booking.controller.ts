@@ -17,7 +17,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-
 import { Authorization } from 'src/common/decorators/authorization.decorator';
 import { AccessInfo } from 'src/common/decorators/accessInfo.decorator';
 import { IdempotencyAccess } from 'src/common/decorators/idempotency.decorator';
@@ -31,9 +30,9 @@ import {
 import {
   CancelBookingStatusCommand,
   CreateBookingCommand,
-  PayBookingStatusCommand,
   RejectBookingStatusCommand,
 } from './application/commands/booking.commands';
+import { RejectNoteDto } from '@modules/booking/application/dto/rejectNote.dto';
 
 @ApiTags('Bookings')
 @ApiBearerAuth()
@@ -176,27 +175,11 @@ export class BookingController {
   async rejectBooking(
     @Param('id') id: string,
     @AccessInfo('id') userId: string,
+    @Body() note: RejectNoteDto,
   ) {
-    await this.commandBus.execute(new RejectBookingStatusCommand(userId, id));
-  }
-
-  @ApiOperation({ summary: 'Confirm and pay a booking (HOST only)' })
-  @ApiParam({
-    name: 'id',
-    description: 'Booking UUID',
-    type: String,
-    format: 'uuid',
-  })
-  @ApiResponse({ status: 201, description: 'Booking confirmed' })
-  @ApiResponse({ status: 403, description: 'Not the host of this property' })
-  @Post('pay/:id')
-  @HttpCode(201)
-  @Authorization('HOST')
-  async confirmBooking(
-    @Param('id') id: string,
-    @AccessInfo('id') userId: string,
-  ) {
-    await this.commandBus.execute(new PayBookingStatusCommand(userId, id));
+    await this.commandBus.execute(
+      new RejectBookingStatusCommand(userId, id, note.note),
+    );
   }
 
   @ApiOperation({ summary: 'Cancel own booking (USER)' })
@@ -214,7 +197,10 @@ export class BookingController {
   async cancelBooking(
     @Param('id') id: string,
     @AccessInfo('id') userId: string,
+    @Body() note: RejectNoteDto,
   ) {
-    await this.commandBus.execute(new CancelBookingStatusCommand(userId, id));
+    await this.commandBus.execute(
+      new CancelBookingStatusCommand(userId, id, note.note),
+    );
   }
 }

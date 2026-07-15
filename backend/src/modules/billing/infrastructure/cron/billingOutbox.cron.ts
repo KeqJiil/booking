@@ -1,37 +1,28 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { Logger } from 'nestjs-pino';
-import type {
-  ITransactionRepo,
-  Tx,
-} from 'src/infrastructure/repo/transactions/interfaces/TransactionRepo.interface';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { eventNames } from 'src/common/constants/eventnames';
-import {
-  BILLING_OUTBOX_REPO,
-  PRISMA_TRANSACTION_CLIENT,
-} from 'src/common/constants/providerConstants';
-import {
-  IBillingOutboxTypes,
-  IOutboxBillingPayload,
-  IOutboxBillingViewData,
-} from '../repository/billingOutbox.types';
-import { OutboxRepository } from '../../../../infrastructure/repo/outbox/repo/outbox.repository';
+import { OUTBOX_REPO, UOW } from 'src/common/constants/providerConstants';
+import { IBillingEventNames } from '../../domain/events/billingEventTypes';
+import { OutboxRepository } from 'src/infrastructure/repo/outbox/repo/outbox.repository';
 import { PaymentId } from '../../domain/typedId/paymentId';
+import type { IUoW } from 'src/infrastructure/Uow/UoW.interface';
+import { IOutboxBillingViewData } from '@modules/billing/application/abstractions/BillingOutboxData';
+import { IBillingEventPayloads } from '@modules/billing/domain/events/BillingEventPayloads';
 
 @Injectable()
 export class BillingRefundPending {
   constructor(
     private readonly logger: Logger,
-    @Inject(BILLING_OUTBOX_REPO)
+    @Inject(OUTBOX_REPO)
     private readonly outbox: OutboxRepository<
-      IBillingOutboxTypes,
-      IOutboxBillingPayload,
+      IBillingEventNames,
+      IBillingEventPayloads,
       PaymentId
     >,
-    @Inject(PRISMA_TRANSACTION_CLIENT)
-    private readonly transaction: ITransactionRepo,
+    @Inject(UOW) private readonly uow: IUoW,
     @InjectQueue('billing') private billingQueue: Queue,
   ) {}
 
@@ -41,9 +32,6 @@ export class BillingRefundPending {
     const outboxes = await this.outbox.getOutbox('PENDING');
     for (const task of outboxes) {
       try {
-        await this.transaction.startTransaction(async (tx: Tx) => {
-          await this.outbox.markProcessing(task.id, tx);
-        });
         await this.processTask(task);
       } catch (error) {
         this.logger.error(
@@ -54,19 +42,18 @@ export class BillingRefundPending {
     }
   }
 
-  @Cron(CronExpression.EVERY_30_MINUTES)
+  @Cron(CronExpression.EVERY_10_MINUTES)
   async handleProcessingOutboxes() {
     this.logger.log('Billing Refund Processing cron started');
     const retryable: IOutboxBillingViewData[] = [];
-    await this.transaction.startTransaction(async (tx: Tx) => {
-      const outboxes = await this.outbox.getExpiredProcessing(tx);
+    await this.uow.run(async () => {
+      const outboxes = await this.outbox.getExpiredProcessing();
       for (const outbox of outboxes) {
         if (outbox.retries < 5) {
-          await this.outbox.markProcessing(outbox.id, tx);
-          await this.outbox.incrementRetries(outbox.id, tx);
+          await this.outbox.incrementRetries(outbox.id);
           retryable.push(outbox);
         } else {
-          await this.outbox.markFailed(outbox.id, tx);
+          await this.outbox.markFailed(outbox.id);
         }
       }
     });
