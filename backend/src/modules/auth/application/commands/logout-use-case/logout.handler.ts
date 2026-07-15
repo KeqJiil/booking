@@ -39,5 +39,8 @@ export class LogoutCommandHandler implements ICommandHandler<LogoutCommand> {
     const sessionTypedId = new SessionId(sessionId);
     const userTypedId = new UserId(userId);
     await this.sessionRepo.delete(sessionTypedId, userTypedId);
+    // TODO(events): emit SessionRevokedEvent -> outbox (domain/events/AuthEvents.ts).
+    // Note: sessions live in Redis, so there is no shared tx with the Postgres outbox —
+    // write the outbox row first (or accept best-effort), decide the ordering explicitly.
   }
 }

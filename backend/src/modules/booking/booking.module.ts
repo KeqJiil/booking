@@ -37,6 +37,10 @@ import { UoW } from '@/infrastructure/Uow/UoW';
     RejectBookingStatusHandler,
     { provide: 'PropertyAdapter', useClass: PropertyProviderAdapter },
     { provide: UOW, useClass: UoW },
+    // TODO(events): FIXME — PrismaBookingRepo injects OUTBOX_REPO but this module does not
+    // provide it: add { provide: OUTBOX_REPO, useClass: BookingOutboxRepository }.
+    // Also nothing drains the booking outbox yet (billing has its own cron) — the routing
+    // module poller must pick up BOOKING_* events and route them to queues/Kafka.
   ],
 })
 export class BookingModule {}

@@ -29,6 +29,8 @@ export class VerifyAccontCommandHandler implements ICommandHandler<VerifyAccount
     if (!authUser) throw new BadRequestException();
     authUser.verify();
     await this.authUserRepo.save(authUser);
+    // TODO(events): replace authQueue.post(EventEmitter2) with AccountVerifiedEvent -> outbox
+    // (domain/events/AuthEvents.ts), written in the same tx as authUserRepo.save via uow.run().
     await this.authQueue.post(eventNames.account_created, userData);
     this.logger.log(`User ${userData.userId.toString()} was verified`);
   }

@@ -5,6 +5,11 @@ import { UserCreatedEvent } from '../events/authUser.events';
 import { AuthId } from '../typedId/auth.id';
 import { NotAllowedError } from 'src/common/exceptions/entityDomain.exceptions';
 
+// TODO(events): migrate to the typed event pattern like BookingEntity:
+//  - extend AggregateRoot<DomainEvent<IAuthEventPayloads, AuthId, IAuthEventNames>>
+//  - apply() the new events from domain/events/AuthEvents.ts in create()/verify()/changePassword()
+//  - repo.save() should drain getUncommittedEvents() into the outbox (see PrismaBookingRepo.uploadEvents)
+//  - then delete the legacy events in domain/events/authUser.events.ts
 export class AuthUser extends AggregateRoot {
   private constructor(
     private readonly _id: AuthId,

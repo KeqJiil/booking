@@ -34,6 +34,9 @@ export class ForgotPasswordCommandHandler implements ICommandHandler<ForgotPassw
       email,
     };
     await this.emailForgotRepo.save(uuid, data);
+    // TODO(events): no ForgotPasswordRequested event exists in AuthEvents.ts — decide:
+    // either add it and go through the outbox like the rest of auth, or keep this flow
+    // direct-to-queue (it is ephemeral). Note: the 'mail' queue currently has no consumer.
     await this.authQueue.post(eventNames.forgot_password, data);
   }
 }

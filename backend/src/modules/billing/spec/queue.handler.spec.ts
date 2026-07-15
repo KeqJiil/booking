@@ -6,14 +6,14 @@ import type { IPaymentService } from 'src/infrastructure/payments/interfaces/pay
 import { OutboxRepository } from 'src/infrastructure/repo/outbox/repo/outbox.repository';
 import type { ITransactionRepo } from 'src/infrastructure/repo/transactions/interfaces/TransactionRepo.interface';
 import {
-  BILLING_OUTBOX_REPO,
+  OUTBOX_REPO,
   PRISMA_TRANSACTION_CLIENT,
   STRIPE_PAYMENT_CLIENT,
 } from 'src/common/constants/providerConstants';
 import { PaymentId } from '../domain/typedId/paymentId';
 import { PaymentIntendId } from '../domain/typedId/paymentIntend.id';
-import type { IOutboxBillingViewData } from '../infrastructure/repository/billingOutbox.types';
 import { IOutboxDataView } from '../../../infrastructure/repo/outbox/interfaces/outbox.interface';
+import { IOutboxBillingViewData } from '@modules/billing/application/abstractions/BillingOutboxData';
 
 describe('BillingQueueHandler', () => {
   let handler: BillingQueueHandler;
@@ -47,7 +47,7 @@ describe('BillingQueueHandler', () => {
           useValue: createMock<IPaymentService>(),
         },
         {
-          provide: BILLING_OUTBOX_REPO,
+          provide: OUTBOX_REPO,
           useValue: createMock<OutboxRepository<any, any, any>>(),
         },
         {
@@ -59,7 +59,7 @@ describe('BillingQueueHandler', () => {
 
     handler = module.get(BillingQueueHandler);
     paymentService = module.get(STRIPE_PAYMENT_CLIENT);
-    outbox = module.get(BILLING_OUTBOX_REPO);
+    outbox = module.get(OUTBOX_REPO);
     transaction = module.get(PRISMA_TRANSACTION_CLIENT);
 
     jest.clearAllMocks();

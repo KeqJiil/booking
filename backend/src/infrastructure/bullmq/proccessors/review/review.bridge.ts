@@ -7,6 +7,9 @@ import { Queue } from 'bullmq';
 import { OnEvent } from '@nestjs/event-emitter';
 import { REDIS } from 'src/common/constants/providerConstants';
 
+// TODO(events): able_to_leave_review comes from booking completion — after migration this
+// must be driven by BOOKING_COMPLETED from the booking outbox (routing poller), not by
+// in-process EventEmitter2. Delete this bridge afterwards.
 @Injectable()
 export class ReviewBullBridge {
   constructor(

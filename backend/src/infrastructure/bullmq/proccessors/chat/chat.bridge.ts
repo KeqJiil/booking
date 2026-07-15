@@ -5,6 +5,9 @@ import { eventNames } from 'src/common/constants/eventnames';
 import type { IConfirmedBook } from './interfaces/ICompletedBooking.interface';
 import { OnEvent } from '@nestjs/event-emitter';
 
+// TODO(events): booking_confirmed is no longer emitted in-process — BOOKING_CONFIRMED now
+// lives in the booking outbox. Chat creation must be triggered by the outbox consumer
+// (routing poller -> 'chat' queue), then delete this @OnEvent bridge.
 @Injectable()
 export class ChatBullBridge {
   constructor(@InjectQueue('chat') private chatQueue: Queue) {}

@@ -46,6 +46,9 @@ export class UploadService {
       userId: hostId,
     };
 
+    // TODO(events): image upload is a property-domain fact — replace this in-process emit
+    // with PropertyImagesAddedEvent -> property outbox (or execute AddImagesCommand directly
+    // and let the property repo write the event). EventEmitter2 hop should disappear.
     this.eventEmitter.emit(eventNames.property_images_added, queueData);
   }
 
@@ -68,6 +71,8 @@ export class UploadService {
       userId: hostId,
       propertyId: id,
     };
+    // TODO(events): same as uploadPropertyImages — PropertyImagesDeletedEvent -> outbox
+    // instead of EventEmitter2.
     this.eventEmitter.emit(eventNames.property_images_deleted, queueData);
   }
 }

@@ -9,6 +9,9 @@ import {UserId} from '@modules/auth/domain/typedId/user.id';
 import {IUserStatuses, userStatuses,} from '@/common/constants/User/UserStatuses';
 import {roles} from '@/common/constants/User/roleLevels';
 
+// TODO(events): integrate User domain events (Events/User.events.ts) with outbox,
+// same as BillingService: inject OUTBOX_REPO (UserOutboxRepository) and write events
+// via DomainEventOutboxMapper inside uow.run() together with the state change.
 @Injectable()
 export class UserService {
   constructor(
@@ -20,6 +23,8 @@ export class UserService {
   async createUser(user: IUserCreationData) {
     const userId = new UserId(user.userId);
     await this.repo.insert({ name: user.name, userId });
+    // TODO(events): emit UserCreatedEvent -> outbox (must run in the same tx as insert,
+    // caller (auth register handler) has to wrap the whole flow in uow.run()).
   }
 
   async hasValidStatus(userId: string) {
@@ -66,12 +71,14 @@ export class UserService {
       )
         throw new BadRequestException();
       await this.repo.save(usId, { status: userStatuses.DELETED });
+      // TODO(events): emit UserDeletedEvent -> outbox inside this uow.run()
     });
     this.logger.log(`User id:${userId} was deleted`);
   }
 
   public async deleteMyAccount(userId: string) {
     const id = new UserId(userId);
+    // TODO(events): wrap in uow.run() and emit UserDeletedEvent -> outbox
     await this.repo.save(id, { status: userStatuses.DELETED });
   }
 
@@ -90,6 +97,7 @@ export class UserService {
       )
         throw new BadRequestException();
       await this.repo.save(usId, { status: userStatuses.ALIVE });
+      // TODO(events): emit UserRestoredEvent -> outbox inside this uow.run()
     });
     this.logger.log(`User id:${userId} was restored`);
   }

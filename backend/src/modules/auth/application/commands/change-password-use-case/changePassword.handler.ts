@@ -32,6 +32,8 @@ export class ChangePasswordCommandHandler implements ICommandHandler<ChangePassw
     const newHashed = await this.cryptor.crypto(command.newPassword);
     authUser.changePassword(newHashed);
     await this.authUserRepo.save(authUser);
+    // TODO(events): replace authQueue.post(EventEmitter2) with PasswordChangedEvent -> outbox
+    // (domain/events/AuthEvents.ts), written in the same tx as authUserRepo.save via uow.run().
     await this.authQueue.post(eventNames.password_changed, {
       userId: authUser.id.toString(),
     });

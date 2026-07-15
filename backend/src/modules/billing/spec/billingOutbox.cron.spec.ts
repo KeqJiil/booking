@@ -8,12 +8,13 @@ import { BillingRefundPending } from '../infrastructure/cron/billingOutbox.cron'
 import { OutboxRepository } from 'src/infrastructure/repo/outbox/repo/outbox.repository';
 import type { ITransactionRepo } from 'src/infrastructure/repo/transactions/interfaces/TransactionRepo.interface';
 import {
-  BILLING_OUTBOX_REPO,
+  OUTBOX_REPO,
   PRISMA_TRANSACTION_CLIENT,
 } from 'src/common/constants/providerConstants';
 import { PaymentId } from '../domain/typedId/paymentId';
 import { PaymentIntendId } from '../domain/typedId/paymentIntend.id';
-import type { IOutboxBillingViewData } from '../infrastructure/repository/billingOutbox.types';
+
+import { IOutboxBillingViewData } from '@modules/billing/application/abstractions/BillingOutboxData';
 
 const makeTask = (
   overrides: Partial<IOutboxBillingViewData> = {},
@@ -48,7 +49,7 @@ describe('BillingRefundPending', () => {
         BillingRefundPending,
         { provide: Logger, useValue: logger },
         {
-          provide: BILLING_OUTBOX_REPO,
+          provide: OUTBOX_REPO,
           useValue: createMock<OutboxRepository<any, any, any>>(),
         },
         {
@@ -60,7 +61,7 @@ describe('BillingRefundPending', () => {
     }).compile();
 
     cron = module.get(BillingRefundPending);
-    outbox = module.get(BILLING_OUTBOX_REPO);
+    outbox = module.get(OUTBOX_REPO);
     transaction = module.get(PRISMA_TRANSACTION_CLIENT);
     billingQueue = module.get(getQueueToken('billing'));
 

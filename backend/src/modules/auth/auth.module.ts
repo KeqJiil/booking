@@ -41,6 +41,9 @@ import { ChangePasswordCommandHandler } from './application/commands/change-pass
 import { ForgotPasswordCommandHandler } from './application/commands/forgot-password-use-case/forgotPassword.handler';
 import { VerifyAccontCommandHandler } from './application/commands/verify-use-case/verify.handler';
 
+// TODO(events): create AuthOutboxRepository (extends OutboxRepository<IAuthEventNames, ...>)
+// and provide it here as OUTBOX_REPO together with UOW -> UoW, like billing.module.ts.
+// After migration drop AUTH_QUEUE / EventEmitterAuthQueue.
 @Module({
   controllers: [AuthController],
   imports: [
